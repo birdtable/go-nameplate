@@ -55,6 +55,14 @@ tasks:
       - cmd: CGO_ENABLED=1 {{.TOOL}}/hatch.mod hatch tests --timeout 9m --red-when failed,none-ran,any-skipped --green-word passed --red-word failed -count=1 -race -shuffle=on -timeout 8m ./...
         timeout: 10m
 
+  ci-draw:
+    desc: the pinned resvg draws the sample project's drawing, at its least and its largest size
+    cmds:
+      - cmd: '{{.TOOL}}/hatch.mod hatch tools fetch --platform {{OS}}/{{ARCH}} resvg'
+        timeout: 10m
+      - cmd: go run ./cmd/nameplate check --data cmd/nameplate/testdata/nameplate.json --resvg .tools/bin/resvg
+        timeout: 5m
+
   secrets:
     desc: gitleaks over the committed history
     cmds:

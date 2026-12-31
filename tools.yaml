@@ -1,0 +1,11 @@
+# The programs that this repository's own CI packs with, each held to its sha256. hatch tools fetch reads this
+# file. nameplate itself fetches nothing: a project pins its own, in a file like this one.
+tools:
+  - id: resvg
+    from: release
+    platforms:
+      linux/amd64:
+        url: https://github.com/linebender/resvg/releases/download/v0.51.0/resvg-linux-x86_64.tar.gz
+        archive: e2a3e1fd663fe4d1bb9569b8080dd86115194a47cdf3462c98bdcb2f1c453bb8
+        member: resvg
+        sha256: fa6d8b1fb091c23cb1528fb42a2f747a0d406887dca199d1d31e216aed0550ce
