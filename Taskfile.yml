@@ -1,0 +1,115 @@
+version: "3"
+
+# The tools are pinned in tools/<tool>.mod and built by go tool on first use; nothing is installed on
+# the machine. CI runs the tests and the checks itself (.github/workflows/test.yml), so these tasks
+# are for a run by hand, and for the release tier's extra check, changelog.
+
+env:
+  GOWORK: "off"
+
+vars:
+  TOOL: go tool -modfile=tools
+
+tasks:
+  default:
+    desc: list the tasks
+    cmds:
+      - go tool -modfile=tools/task.mod task --list
+
+  hooks:
+    desc: arm this clone with origin/main's hooks and pinned hatch; run again when main moves either
+    cmds:
+      - cmd: '{{.TOOL}}/hatch.mod hatch hook arm'
+        timeout: 10m
+
+  fmt:
+    desc: fail on a file gofmt would change
+    cmds:
+      - cmd: '{{.TOOL}}/hatch.mod hatch fmt'
+        timeout: 1m
+
+  vet:
+    desc: go vet for each system
+    cmds:
+      - for: { matrix: { OS: [linux, darwin, windows], ARCH: [amd64, arm64] } }
+        cmd: CGO_ENABLED=0 GOOS={{.ITEM.OS}} GOARCH={{.ITEM.ARCH}} go vet ./...
+        timeout: 5m
+
+  build:
+    desc: go build for each system
+    cmds:
+      - for: { matrix: { OS: [linux, darwin, windows], ARCH: [amd64, arm64] } }
+        cmd: CGO_ENABLED=0 GOOS={{.ITEM.OS}} GOARCH={{.ITEM.ARCH}} go build ./...
+        timeout: 5m
+
+  lint:
+    desc: golangci-lint for each of the three systems
+    cmds:
+      - for: [linux, darwin, windows]
+        cmd: GOOS={{.ITEM}} {{.TOOL}}/golangci-lint.mod golangci-lint run ./...
+        timeout: 10m
+
+  test:
+    desc: the whole suite with the race detector, shuffled; a skip, or no test, is red
+    cmds:
+      - cmd: CGO_ENABLED=1 {{.TOOL}}/hatch.mod hatch tests --timeout 9m --red-when failed,none-ran,any-skipped --green-word passed --red-word failed -count=1 -race -shuffle=on -timeout 8m ./...
+        timeout: 10m
+
+  secrets:
+    desc: gitleaks over the committed history
+    cmds:
+      - cmd: '{{.TOOL}}/gitleaks.mod gitleaks git --no-banner .'
+        timeout: 10m
+
+  secrets-staged:
+    desc: gitleaks over the staged files
+    cmds:
+      - cmd: '{{.TOOL}}/gitleaks.mod gitleaks git --staged --no-banner .'
+        timeout: 10m
+
+  vuln:
+    desc: govulncheck over the module
+    cmds:
+      - cmd: '{{.TOOL}}/govulncheck.mod govulncheck ./...'
+        timeout: 10m
+
+  verify:
+    desc: go mod verify, and go mod tidy would change nothing
+    cmds:
+      - cmd: go mod verify
+        timeout: 2m
+      - cmd: go mod tidy -diff
+        timeout: 2m
+
+  licenses:
+    desc: every dependency's licence is one we may ship
+    cmds:
+      - cmd: '{{.TOOL}}/go-licenses.mod go-licenses check ./... --allowed_licenses=BSD-2-Clause,BSD-3-Clause,MIT,Apache-2.0,ISC'
+        timeout: 10m
+
+  changelog:
+    desc: changie reads its config and the changes folder; an empty unreleased folder passes
+    cmds:
+      - cmd: '{{.TOOL}}/changie.mod changie latest'
+        timeout: 10m
+
+  pre-commit:
+    desc: the tier a commit runs
+    deps: [fmt, vet, lint, secrets-staged]
+
+  pre-push:
+    desc: what a push checks, what would leave and gofmt; no test
+    cmds:
+      - cmd: '{{.TOOL}}/hatch.mod hatch leak --names-list-env GRAGAS_NAMES_FILE'
+        timeout: 10m
+      - task: fmt
+
+  release:
+    desc: the tier a release runs
+    deps: [verify]
+    cmds:
+      - task: release-members
+
+  release-members:
+    internal: true
+    deps: [fmt, vet, lint, secrets-staged, build, test, secrets, vuln, licenses, changelog]

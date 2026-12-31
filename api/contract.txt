@@ -1,0 +1,1 @@
+.	TestTheRootPackageImportsTheStandardLibraryAlone	all	The code of the root package imports nothing outside the standard library.
