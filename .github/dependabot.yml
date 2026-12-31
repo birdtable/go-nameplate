@@ -1,0 +1,7 @@
+# Outside actions are pinned by full commit sha, so Dependabot is what moves the pins.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
