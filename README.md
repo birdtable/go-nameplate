@@ -8,8 +8,8 @@
 A Go library that shows a program as itself on every system: its names, its icon, and the notices it
 sends.
 
-**Status: nothing to use yet.** This repository holds its setup and an empty package. There is no
-release, and no name is exported.
+**Status: not released.** The package reads the description of a program (`Parse`) and finds the parts
+of a release while it runs (`Part`). The packing command and the check are not built yet.
 
 ## What the first version is for
 
@@ -25,6 +25,16 @@ Windows and sending notifications come later.
 
 It is not for windows or any other user interface, installing or moving a service, terminal output,
 or updates.
+
+## What the first version cannot do
+
+- Its icon does not show in Login Items on macOS without an Apple certificate. Its name does.
+- macOS does not open a copy that a browser downloaded without one either.
+- GNOME System Monitor shows the file's name.
+- Renaming the app is not supported: the parts are then not found.
+
+Not known: whether a notification is seen on the screen, whether macOS shows its "can run in the
+background" notice, and whether Activity Monitor shows the icon.
 
 ## Licence
 
