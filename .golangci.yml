@@ -271,16 +271,23 @@ linters:
         # gets no other module. A pull request that adds a package gives it its own two rows here and
         # narrows these two to the root's files.
         layers-root:
-          files: ["$all", "!$test"]
+          files: ["$all", "!$test", "!**/internal/**"]
           list-mode: strict
           allow:
             - $gostd
+        layers-internal:
+          files: ["**/internal/**", "!$test"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/birdtable/go-nameplate$
         layers-root-tests:
           files: ["$test"]
           list-mode: strict
           allow:
             - $gostd
             - github.com/birdtable/go-nameplate$
+            - github.com/birdtable/go-nameplate/internal/
         # slot layer-rows end
         # arch.shared.8: the ban on each shared primitive's import outside its
         # owner is rendered from the project's shared registry, never written here.
