@@ -82,9 +82,13 @@ tasks:
         timeout: 2m
 
   licenses:
-    desc: every dependency's licence is one we may ship
+    desc: every dependency's licence, in the build of linux, darwin and windows, is one we may ship
+    vars:
+      LICENSES:
+        sh: go tool -modfile=tools/go-licenses.mod -n go-licenses
     cmds:
-      - cmd: '{{.TOOL}}/go-licenses.mod go-licenses check ./... --allowed_licenses=BSD-2-Clause,BSD-3-Clause,MIT,Apache-2.0,ISC'
+      - for: [linux, darwin, windows]
+        cmd: GOOS={{.ITEM}} '{{.LICENSES}}' check ./... --allowed_licenses=BSD-2-Clause,BSD-3-Clause,MIT,Apache-2.0,ISC
         timeout: 10m
 
   changelog:

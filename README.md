@@ -9,7 +9,8 @@ A Go library that shows a program as itself on every system: its names, its icon
 sends.
 
 **Status: not released.** The package reads the description of a program (`Parse`) and finds the parts
-of a release while it runs (`Part`). The packing command and the check are not built yet.
+of a release while it runs (`Part`). The packing command and the check are not built yet. Every exported
+name is experimental in v0.1.0.
 
 ## What the first version is for
 
