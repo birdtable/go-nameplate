@@ -1,1 +1,10 @@
+.	TestAMissingPartIsNotExist	all	A part that is not there is fs.ErrNotExist.
+.	TestAPartMissingFromTheAppIsNotExist	darwin,linux	A part that is missing from the app, or its link, is fs.ErrNotExist.
+.	TestBesideAndTypedInAPlainFolder	all	In a plain folder a part is the file beside the caller that has its typed name.
+.	TestBesideAndTypedInTheApp	darwin,linux	In the macOS form a part is found from either program and from either link, also from inside Helpers.
+.	TestBesideAndTypedRefuseAPartOrAPathTheyCannotUse	all	A part whose names are a path, and an empty or absent caller, get an error and no file.
+.	TestNamedTakesEitherName	all	Named takes either name, as the system compares names.
+.	TestParseReadsEveryField	all	Parse reads every part, the drawing and what a Linux desktop shows.
+.	TestParseRefusesWhatCannotBePacked	all	Parse refuses unknown fields, names that are no file names, shared names and paths that leave the folder.
 .	TestTheRootPackageImportsTheStandardLibraryAlone	all	The code of the root package imports nothing outside the standard library.
+.	TestTypedRefusesAnAppOutsideItsReleaseFolder	darwin,linux	Typed finds no link for an app that does not lie in a folder <name>-app.

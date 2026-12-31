@@ -29,6 +29,7 @@ jobs:
     with:
       select: 'off'
       gragas: blocking
+      extra-checks: '[{"task":"licenses", "paths":["**"]}]'
       fetch-depth: 0
       cache: 'off'
       draft: full

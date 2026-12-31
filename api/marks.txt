@@ -1,2 +1,0 @@
-# The names of this module that are not experimental, one per line: the package directory, a space, the
-# name. Every exported name is experimental below v1 unless it is listed here (none is today).
