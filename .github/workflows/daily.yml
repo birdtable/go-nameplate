@@ -1,0 +1,75 @@
+# .github/workflows/daily.yml: the go-nightly preset, written from this file's earlier jobs (birdtable/ci
+# tools/callers, by hand where it kept the file). What each job does and every setting: birdtable/ci docs/go-nightly.md
+#
+# By hand, test set, the run is a flake hunt alone: the tests that pattern matches, count times, on the one
+# system os, at the commit the run is dispatched on.
+name: daily
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      test:
+        description: a go test -run pattern; set, the run is this flake hunt alone
+        type: string
+      count:
+        description: how many times the flake hunt runs its tests
+        type: string
+        default: '100'
+      os:
+        description: the system of the flake hunt
+        type: choice
+        default: ubuntu-latest
+        options: [ubuntu-latest, windows-latest, macos-latest, ubuntu-24.04-arm, windows-11-arm, macos-26-intel]
+concurrency:
+  group: >-
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('daily-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('daily-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('daily-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('daily-unread-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('daily-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('daily-ci-full-{0}', github.ref)
+    || format('daily-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+permissions:
+  contents: read
+  actions: read
+jobs:
+  nightly:
+    if: ${{ !inputs.test }}
+    uses: birdtable/ci/.github/workflows/go-nightly.yml@main
+    with:
+      fetch-depth: 0
+      vuln-goos: '["darwin", "linux", "windows"]'
+      count: '3'
+      fuzztime: 2m
+  hunt:
+    if: ${{ inputs.test }}
+    uses: birdtable/ci/.github/workflows/go-flake-hunt.yml@main
+    with:
+      test: ${{ inputs.test }}
+      count: ${{ inputs.count }}
+      systems: ${{ format('["{0}"]', inputs.os) }}
+      fetch-depth: 0
+  nightly-verdict:
+    if: always() && !inputs.test
+    needs: nightly
+    runs-on: ubuntu-latest
+    steps:
+      - uses: birdtable/ci/actions/verdict@main
+        with:
+          needs: ${{ toJSON(needs) }}
+          proof: true
+  report:
+    if: always() && !inputs.test
+    needs: nightly
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+      actions: write
+    steps:
+      - uses: birdtable/ci/actions/nightly-report@main
+        with:
+          result: ${{ needs.nightly.result }}
+          moved: ${{ needs.nightly.outputs.moved }}
+          vuln: ${{ needs.nightly.outputs.vuln }}

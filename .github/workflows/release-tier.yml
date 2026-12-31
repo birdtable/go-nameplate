@@ -1,0 +1,37 @@
+# .github/workflows/release-tier.yml: the go-release-proof preset, written by birdtable/ci tools/callers from this file's
+# earlier jobs. What each job does and every setting: birdtable/ci docs/go-release-proof.md
+name: release-tier
+on:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: 'the commit to check, as its full 40-character sha'
+        required: true
+        type: string
+# birdtable/ci's standard concurrency block: a newer run of a drain's ready pull request, or of
+# a pull request labelled ci:full, cancels the older one; no other run is ever cancelled, and each
+# group starts with this file's name. What it reads: birdtable/ci docs/own-ci.md
+concurrency:
+  group: >-
+    ${{ github.event_name != 'pull_request' && github.ref_type == 'tag' && format('release-tier-release-{0}', github.ref_name)
+    || github.event_name != 'pull_request' && format('release-tier-{0}', github.run_id)
+    || github.event.action == 'labeled' && !contains(fromJSON('["ci:full","ci:os","ci:race-all"]'), github.event.label.name) && format('release-tier-label-{0}', github.run_id)
+    || github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('release-tier-unread-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true && github.event.action != 'synchronize' || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('release-tier-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && format('release-tier-ci-full-{0}', github.ref)
+    || format('release-tier-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+permissions:
+  contents: read
+  actions: read
+jobs:
+  proof:
+    uses: birdtable/ci/.github/workflows/go-release-proof.yml@main
+    with:
+      tag-sha: ${{ inputs.sha }}
+      workflow-paths: '[".github/workflows/test.yml"]'
+      os-proof-paths: '[".github/workflows/daily.yml"]'
+      build-targets: '["darwin/amd64", "darwin/arm64", "linux/amd64", "linux/arm64", "windows/amd64", "windows/arm64"]'
+      api: 'true'
+      extra-checks: '[{"task":"changelog"}]'
+      proof-sources: 'batch,push,merge_group,label'
