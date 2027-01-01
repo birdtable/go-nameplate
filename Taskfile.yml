@@ -88,7 +88,7 @@ tasks:
         sh: go tool -modfile=tools/go-licenses.mod -n go-licenses
     cmds:
       - for: [linux, darwin, windows]
-        cmd: GOOS={{.ITEM}} '{{.LICENSES}}' check ./... --allowed_licenses=BSD-2-Clause,BSD-3-Clause,MIT,Apache-2.0,ISC
+        cmd: GOOS={{.ITEM}} '{{.LICENSES}}' check ./... --allowed_licenses=BSD-0-Clause,BSD-2-Clause,BSD-3-Clause,MIT,Apache-2.0,ISC
         timeout: 10m
 
   changelog:

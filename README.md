@@ -24,6 +24,9 @@ macOS and Linux:
 
 Sending notifications comes later.
 
+It is not for windows or any other user interface, installing or moving a service, terminal output,
+or updates.
+
 ## Windows
 
 Each `.exe` of a release is to show the name of its part, its version details and the drawing as its
@@ -40,9 +43,6 @@ packing changes the file, so it runs before any signing.
 
 These details sign nothing. A PC with Smart App Control can refuse an unsigned program outright; see
 [Microsoft's page on Smart App Control](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview).
-
-It is not for windows or any other user interface, installing or moving a service, terminal output,
-or updates.
 
 ## What the first version cannot do
 

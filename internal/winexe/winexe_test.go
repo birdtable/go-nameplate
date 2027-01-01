@@ -111,7 +111,7 @@ func unzip(t *testing.T, data []byte) map[string][]byte {
 	}
 	all := map[string][]byte{}
 	for _, f := range r.File {
-		if all[f.Name], err = read(f); err != nil {
+		if all[f.Name], err = read(f, maxProgram); err != nil {
 			t.Fatal(err)
 		}
 	}

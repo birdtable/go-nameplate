@@ -55,7 +55,7 @@ func PackZip(dst io.Writer, src io.ReaderAt, size int64, release Release) error 
 		if err != nil {
 			return err
 		}
-		exe, err := read(file)
+		exe, err := read(file, maxProgram)
 		if err != nil {
 			return fmt.Errorf("%s: %w", file.Name, err)
 		}
@@ -78,9 +78,12 @@ func PackZip(dst io.Writer, src io.ReaderAt, size int64, release Release) error 
 		}
 	}
 	if err := out.SetComment(archive.Comment); err != nil {
-		return err
+		return fmt.Errorf("the archive's comment: %w", err)
 	}
-	return out.Close()
+	if err := out.Close(); err != nil {
+		return fmt.Errorf("the archive: %w", err)
+	}
+	return nil
 }
 
 // CheckZip reads every part's program back from the archive and holds its name, version details and
@@ -104,7 +107,7 @@ func CheckZip(src io.ReaderAt, size int64, release Release) error {
 		if err != nil {
 			return err
 		}
-		exe, err := read(file)
+		exe, err := read(file, maxProgram)
 		if err == nil {
 			err = verify(exe, own, icon)
 		}
@@ -124,19 +127,12 @@ func open(src io.ReaderAt, size int64, plate nameplate.Nameplate) (*zip.Reader, 
 	if len(archive.File) > maxEntries {
 		return nil, nil, fmt.Errorf("the archive has more than %d entries", maxEntries)
 	}
+	if err := entriesStayInside(archive.File); err != nil {
+		return nil, nil, err
+	}
 	parts := map[*zip.File]nameplate.Part{}
 	found := map[string]string{}
-	seen := map[string]bool{}
 	for _, file := range archive.File {
-		// Windows compares names without case, and takes a backslash as a separator.
-		name := strings.TrimSuffix(file.Name, "/")
-		if !fs.ValidPath(name) || strings.ContainsAny(name, `\:`) {
-			return nil, nil, fmt.Errorf("the archive's entry %q would leave its folder", file.Name)
-		}
-		if seen[strings.ToLower(name)] {
-			return nil, nil, fmt.Errorf("the archive has %q twice", file.Name)
-		}
-		seen[strings.ToLower(name)] = true
 		for _, part := range plate.Parts {
 			if !strings.EqualFold(path.Base(file.Name), part.Name+".exe") {
 				continue
@@ -159,17 +155,45 @@ func open(src io.ReaderAt, size int64, plate nameplate.Nameplate) (*zip.Reader, 
 	return archive, parts, nil
 }
 
-func read(file *zip.File) ([]byte, error) {
+// entriesStayInside refuses an entry that would not land, as it is named, in the folder it is unpacked
+// into.
+func entriesStayInside(files []*zip.File) error {
+	seen := map[string]bool{}
+	for _, file := range files {
+		// Windows compares names without case, and takes a backslash as a separator.
+		name := strings.TrimSuffix(file.Name, "/")
+		if !fs.ValidPath(name) || strings.ContainsAny(name, `\:`) {
+			return fmt.Errorf("the archive's entry %q would leave its folder", file.Name)
+		}
+		// Windows drops a final dot or space, so that demo.exe. lands on demo.exe.
+		for element := range strings.SplitSeq(name, "/") {
+			if strings.HasSuffix(element, ".") || strings.HasSuffix(element, " ") {
+				return fmt.Errorf("the archive's entry %q has a name that ends in a dot or a space", file.Name)
+			}
+		}
+		// A later entry can be written through a link.
+		if mode := file.Mode(); !mode.IsRegular() && !mode.IsDir() {
+			return fmt.Errorf("the archive's %q is not a regular file or a folder", file.Name)
+		}
+		if seen[strings.ToLower(name)] {
+			return fmt.Errorf("the archive has %q twice", file.Name)
+		}
+		seen[strings.ToLower(name)] = true
+	}
+	return nil
+}
+
+func read(file *zip.File, limit int64) ([]byte, error) {
 	r, err := file.Open()
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("opening it: %w", err)
 	}
-	data, err := io.ReadAll(io.LimitReader(r, maxProgram+1))
+	data, err := io.ReadAll(io.LimitReader(r, limit+1))
 	if err := errors.Join(err, r.Close()); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("reading it: %w", err)
 	}
-	if len(data) > maxProgram {
-		return nil, fmt.Errorf("it is larger than %d bytes", maxProgram)
+	if int64(len(data)) > limit {
+		return nil, fmt.Errorf("it is larger than %d bytes", limit)
 	}
 	return data, nil
 }

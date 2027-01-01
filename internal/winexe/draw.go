@@ -19,7 +19,11 @@ func drawIcon(pictures Pictures) (*winres.Icon, error) {
 		}
 		drawn = append(drawn, picture)
 	}
-	return winres.NewIconFromImages(drawn)
+	icon, err := winres.NewIconFromImages(drawn)
+	if err != nil {
+		return nil, fmt.Errorf("the icon: %w", err)
+	}
+	return icon, nil
 }
 
 func drawSize(pictures Pictures, size int) (image.Image, error) {
@@ -29,10 +33,14 @@ func drawSize(pictures Pictures, size int) (image.Image, error) {
 	}
 	config, err := png.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("it is no PNG: %w", err)
 	}
 	if config.Width != size || config.Height != size {
 		return nil, fmt.Errorf("it is %dx%d", config.Width, config.Height)
 	}
-	return png.Decode(bytes.NewReader(data))
+	picture, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("it is no PNG: %w", err)
+	}
+	return picture, nil
 }

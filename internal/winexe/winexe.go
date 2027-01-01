@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -138,27 +137,42 @@ func removeShownIcon(set *winres.ResourceSet) (winres.Identifier, error) {
 		return iconName, nil
 	}
 	shown := groups[0].id
-	var gone, kept []winres.ID
+	// Sets, not lists: hostile groups name millions of images between them.
+	gone, kept := map[winres.ID]bool{}, map[winres.ID]bool{}
 	for _, group := range groups {
 		if group.id != shown {
-			kept = append(kept, images(group.data)...)
+			for _, id := range images(group.data) {
+				kept[id] = true
+			}
 			continue
 		}
-		gone = append(gone, images(group.data)...)
+		for _, id := range images(group.data) {
+			gone[id] = true
+		}
 		if err := set.Set(winres.RT_GROUP_ICON, group.id, group.lang, nil); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("removing its icon: %w", err)
 		}
 	}
 	for _, image := range entries(set, winres.RT_ICON) {
 		id, ok := image.id.(winres.ID)
-		if !ok || !slices.Contains(gone, id) || slices.Contains(kept, id) {
+		if !ok || !gone[id] || kept[id] {
 			continue
 		}
 		if err := set.Set(winres.RT_ICON, id, image.lang, nil); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("removing its icon: %w", err)
 		}
 	}
 	return shown, nil
+}
+
+func versionInfo(own details) (version.Info, error) {
+	info := version.Info{FileVersion: own.numbers, ProductVersion: own.numbers}
+	for key, value := range own.strings {
+		if err := info.Set(language, key, value); err != nil {
+			return info, fmt.Errorf("%s: %w", key, err)
+		}
+	}
+	return info, nil
 }
 
 // stamp gives the program our details and icon. Its other resources stay.
@@ -170,14 +184,12 @@ func stamp(exe []byte, own details, icon *winres.Icon) (out []byte, err error) {
 	defer recovered(&err)
 	for _, old := range entries(set, winres.RT_VERSION) {
 		if err := set.Set(winres.RT_VERSION, old.id, old.lang, nil); err != nil {
-			return nil, err
+			return nil, fmt.Errorf("removing its version details: %w", err)
 		}
 	}
-	info := version.Info{FileVersion: own.numbers, ProductVersion: own.numbers}
-	for key, value := range own.strings {
-		if err := info.Set(language, key, value); err != nil {
-			return nil, fmt.Errorf("%s: %w", key, err)
-		}
+	info, err := versionInfo(own)
+	if err != nil {
+		return nil, err
 	}
 	set.SetVersionInfo(info)
 	id, err := removeShownIcon(set)
@@ -185,7 +197,7 @@ func stamp(exe []byte, own details, icon *winres.Icon) (out []byte, err error) {
 		return nil, err
 	}
 	if err := set.SetIcon(id, icon); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("writing its icon: %w", err)
 	}
 	var written bytes.Buffer
 	if err := set.WriteToEXE(&written, bytes.NewReader(exe)); err != nil {
@@ -200,7 +212,15 @@ func shownIcon(set *winres.ResourceSet) ([]byte, error) {
 	if len(groups) == 0 {
 		return nil, errors.New("it has no icon")
 	}
-	icon, err := set.GetIcon(groups[0].id)
+	// A group may name one image 65,535 times, and each would be written out again.
+	group := groups[0].data
+	if len(group) < 6 {
+		return nil, errors.New("its icon is damaged")
+	}
+	if n := int(binary.LittleEndian.Uint16(group[4:])); n != len(iconSizes()) {
+		return nil, fmt.Errorf("its icon has %d images, not %d", n, len(iconSizes()))
+	}
+	icon, err := set.GetIconTranslation(groups[0].id, groups[0].lang)
 	if err != nil {
 		return nil, fmt.Errorf("its icon: %w", err)
 	}
@@ -241,19 +261,30 @@ func verify(exe []byte, own details, icon *winres.Icon) (err error) {
 			return fmt.Errorf("%s is %q, not %q", key, got, want)
 		}
 	}
+	// Another language's table, or an id Windows does not read, shows what was not written.
+	want, err := versionInfo(own)
+	if err != nil {
+		return err
+	}
+	written := &winres.ResourceSet{}
+	written.SetVersionInfo(want)
+	if found[0].id != winres.ID(1) || found[0].lang != language ||
+		!bytes.Equal(found[0].data, written.Get(winres.RT_VERSION, winres.ID(1), language)) {
+		return errors.New("its version details are not the ones written for this release")
+	}
 	got, err := shownIcon(set)
 	if err != nil {
 		return err
 	}
 	ours := &winres.ResourceSet{}
 	if err := ours.SetIcon(iconName, icon); err != nil {
-		return err
+		return fmt.Errorf("the drawing's icon: %w", err)
 	}
-	want, err := shownIcon(ours)
+	wantIcon, err := shownIcon(ours)
 	if err != nil {
 		return err
 	}
-	if !bytes.Equal(got, want) {
+	if !bytes.Equal(got, wantIcon) {
 		return errors.New("its icon is not the drawing's")
 	}
 	return nil
