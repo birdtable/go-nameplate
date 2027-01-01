@@ -1,6 +1,10 @@
 // Command removed names each line of the promise index at the last tag that the head's index lacks and the declared file does
 // not list (api/contract.txt). It is run by `task contract` with three files: the index at the base tag, the
 // index at the head, and api/breaks/<base tag>.contract.txt (empty when there is none).
+//
+// Built on: the standard library.
+// Adds: the line by line comparison of the two indexes, and the exit code.
+// Configured by: its four arguments.
 package main
 
 import (
