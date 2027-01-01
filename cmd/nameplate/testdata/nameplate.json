@@ -5,5 +5,6 @@
     {"name": "demo-store", "title": "Demo Store", "identifier": "example.demo.store"}
   ],
   "drawing": "demo.svg",
+  "windows": {"picture": true},
   "linux": {"comment": "A sample release of three programs", "categories": ["Utility"]}
 }
