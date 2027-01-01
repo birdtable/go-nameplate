@@ -33,14 +33,9 @@ the package's `Example`, which the tests run. In your program the description co
 
 ```go
 func Example() {
-	plate, err := nameplate.Parse([]byte(`{
-		"parts": [
-			{"name": "demo", "title": "Demo", "identifier": "com.example.demo"},
-			{"name": "demo-engine", "title": "Demo Engine", "identifier": "com.example.demo.engine"}
-		],
-		"drawing": "demo.svg",
-		"linux": {"comment": "Shows a demo", "categories": ["Utility"]}
-	}`))
+	plate, err := nameplate.Parse([]byte(`{"drawing": "demo.svg", "parts": [
+		{"name": "demo", "title": "Demo", "identifier": "com.example.demo"},
+		{"name": "demo-engine", "title": "Demo Engine", "identifier": "com.example.demo.engine"}]}`))
 	if err != nil {
 		fmt.Println(err)
 		return
@@ -198,7 +193,7 @@ and resvg:
 It does not stand in for `desktop-file-validate`. This repository's CI builds a deb and an rpm this way with
 nfpm 2.49.2, unpacks both and runs the two checks.
 
-## What the first version cannot do
+## What it cannot do
 
 - Its icon does not show in Login Items on macOS without an Apple certificate. Its name does.
 - macOS does not open a copy that a browser downloaded without one either.
@@ -206,20 +201,25 @@ nfpm 2.49.2, unpacks both and runs the two checks.
 - A PC with Smart App Control can refuse an unsigned Windows program outright, packed or not.
 - A signed `.exe` is not packed: run `pack` before any signing.
 - Renaming the app is not supported: the parts are then not found.
-- An ad hoc signature shows that nothing changed since it was made. It does not say who made it.
+- An ad hoc signature shows that nothing changed since it was made. It does not say who made it, and
+  anybody can change an app and sign it again this way.
 - `check` reads the signatures of a macOS app itself, and looks at less than `codesign --verify --strict` does
   on a Mac. It holds that app's icon to its form and its sizes, and does not compare it with the drawing.
 
-Not known: whether a notification is seen on the screen, whether macOS shows its "can run in the
-background" notice, whether Activity Monitor shows the icon, and what Windows Task Manager shows.
+Not known: whether macOS shows its "can run in the background" notice, whether Activity Monitor shows the
+icon, and what Windows Task Manager shows.
 
 ## Docs
 
 [The API on pkg.go.dev](https://pkg.go.dev/github.com/birdtable/go-nameplate).
 
+## Security
+
+Report a vulnerability privately, through GitHub's private vulnerability reporting, never in a public
+issue. [SECURITY.md](SECURITY.md) says how.
+
 ## Licence
 
 [Apache License 2.0](LICENSE). See [NOTICE](NOTICE).
 
-[CONTRIBUTING.md](CONTRIBUTING.md) says how to help, and [SECURITY.md](SECURITY.md) how to report a
-vulnerability.
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to help.
