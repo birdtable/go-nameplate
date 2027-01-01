@@ -1,8 +1,9 @@
 version: "3"
 
 # The tools are pinned in tools/<tool>.mod and built by go tool on first use; nothing is installed on
-# the machine. CI runs the tests and the checks itself (.github/workflows/test.yml), so these tasks
-# are for a run by hand, and for the release tier's extra check, changelog.
+# the machine. CI runs the tests and the checks itself (.github/workflows/test.yml), and of these tasks
+# its extra checks, licenses, size, ci-pack and ci-linux. The release tier adds changelog. The others are
+# for a run by hand.
 
 env:
   GOWORK: "off"
@@ -184,16 +185,17 @@ tasks:
         timeout: 10m
 
   size:
-    desc: print the non-test Go lines of the root package and of the module outside tools/, and fail above the ceiling
+    desc: print the non-test Go lines of the root package and of the module outside tools/, cmd/ and internal/ counted, and fail above the ceiling
     vars:
       # Raised in the pull request that adds the lines.
-      CEILING: 2981
+      CEILING: 2980
     cmds:
       - cmd: |
           root=$(git ls-files ':(glob)*.go' ':(exclude,glob)**/*_test.go' | xargs cat | wc -l)
           total=$(git ls-files '*.go' ':(exclude,glob)**/*_test.go' ':(exclude)tools' | xargs cat | wc -l)
           echo "root package: $((root)) lines; module: $((total)) of {{.CEILING}}"
-          test $((total)) -le {{.CEILING}}
+          test $((root)) -gt 0
+        test $((total)) -le {{.CEILING}}
         timeout: 1m
 
   changelog:
