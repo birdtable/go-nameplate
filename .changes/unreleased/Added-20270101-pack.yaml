@@ -1,3 +1,0 @@
-kind: Added
-body: "The command `pack` puts the names, the icon and an ad hoc signature into a macOS release, and `check` reads them back from the packed archive."
-time: 2027-01-01T00:00:00Z
