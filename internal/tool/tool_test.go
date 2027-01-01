@@ -68,7 +68,9 @@ func call(t *testing.T, what string) tool.Call {
 // release holds.
 func TestAProgramGetsNoVariableOfThePersons(t *testing.T) {
 	t.Setenv("NAMEPLATE_TEST_LEAK", "seen")
-	out, err := tool.Run(t.Context(), call(t, "names"))
+	c := call(t, "names")
+	c.MostOutput = 1 << 20
+	out, err := tool.Run(t.Context(), c)
 	if err != nil {
 		t.Fatal(err)
 	}
