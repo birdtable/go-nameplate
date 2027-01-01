@@ -267,9 +267,9 @@ linters:
         # rendered from the project's layer table, never written here.
         # slot layer-rows begin
         # arch.layers.2, arch.ports.2: this repo's layer rows, written by hand. The root package takes
-        # the standard library alone: a program that imports it gets no other module. The command takes
-        # the packages under internal/, and none of those takes the root: each works on plain values. A
-        # pull request that adds a package gives it its own rows here.
+        # the standard library alone: a program that imports it gets no other module. A package under
+        # internal/ takes what its own row says, and one with no row the standard library alone: a pull
+        # request that adds a package gives it a row, and takes it out of layers-internal.
         layers-root:
           files: ["$all", "!$test", "!**/cmd/**", "!**/internal/**"]
           list-mode: strict
@@ -289,6 +289,12 @@ linters:
             - github.com/birdtable/go-nameplate$
             - github.com/birdtable/go-nameplate/internal/draw$
             - github.com/birdtable/go-files/confine$
+            - github.com/birdtable/go-proc/proc$
+        layers-internal:
+          files: ["**/internal/**", "!**/internal/draw/*.go", "!**/internal/linux/*.go", "!**/internal/tool/*.go"]
+          list-mode: strict
+          allow:
+            - $gostd
         layers-draw:
           files: ["**/internal/draw/*.go"]
           list-mode: strict
@@ -297,6 +303,13 @@ linters:
             - github.com/birdtable/go-nameplate/internal/draw$
             - github.com/birdtable/go-nameplate/internal/tool$
             - github.com/birdtable/go-proc/proc$
+        layers-linux:
+          files: ["**/internal/linux/*.go"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/birdtable/go-nameplate$
+            - github.com/birdtable/go-nameplate/internal/linux$
         # The one package that starts a program.
         layers-tool:
           files: ["**/internal/tool/*.go"]
@@ -305,11 +318,6 @@ linters:
             - $gostd
             - github.com/birdtable/go-nameplate/internal/tool$
             - github.com/birdtable/go-proc/proc$
-        layers-contract:
-          files: ["**/internal/contract/*.go"]
-          list-mode: strict
-          allow:
-            - $gostd
         # slot layer-rows end
         # arch.shared.8: the ban on each shared primitive's import outside its
         # owner is rendered from the project's shared registry, never written here.
