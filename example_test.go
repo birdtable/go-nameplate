@@ -12,14 +12,9 @@ import (
 // A program reads the description it was built with and looks for its engine. Run alone, with no
 // engine beside it, it says so.
 func Example() {
-	plate, err := nameplate.Parse([]byte(`{
-		"parts": [
-			{"name": "demo", "title": "Demo", "identifier": "com.example.demo"},
-			{"name": "demo-engine", "title": "Demo Engine", "identifier": "com.example.demo.engine"}
-		],
-		"drawing": "demo.svg",
-		"linux": {"comment": "Shows a demo", "categories": ["Utility"]}
-	}`))
+	plate, err := nameplate.Parse([]byte(`{"drawing": "demo.svg", "parts": [
+		{"name": "demo", "title": "Demo", "identifier": "com.example.demo"},
+		{"name": "demo-engine", "title": "Demo Engine", "identifier": "com.example.demo.engine"}]}`))
 	if err != nil {
 		fmt.Println(err)
 		return
