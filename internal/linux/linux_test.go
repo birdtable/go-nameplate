@@ -98,6 +98,15 @@ func TestWriteGivesTheSameBytesTwice(t *testing.T) {
 	}
 }
 
+func TestTextThatIsNotUTF8IsNotWritten(t *testing.T) {
+	t.Parallel()
+	p := plate()
+	p.Linux.Comment = "a\xffb"
+	if data := string(written(t, p)[entry].Data); !strings.Contains(data, "\nComment=a\ufffdb\n") {
+		t.Errorf("entry = %q", data)
+	}
+}
+
 func TestAFirstSpaceOfACommentIsKept(t *testing.T) {
 	t.Parallel()
 	p := plate()
@@ -159,11 +168,13 @@ func TestCheckNamesEveryFault(t *testing.T) {
 		says string
 	}{
 		"no entry":          {entry, nil, "the entry of demo"},
-		"another name":      {entry, change("Name=Demo", "Name=demo"), "Name is"},
-		"another program":   {entry, change("Exec=demo", "Exec=other"), "Exec is"},
-		"another icon":      {entry, change("Icon=com", "Icon=org"), "Icon is"},
-		"shown in the menu": {entry, change("NoDisplay=true", "NoDisplay=false"), "NoDisplay is"},
-		"a key twice":       {entry, change("Exec=demo", "Exec=demo\nExec=other"), "there twice"},
+		"another name":      {entry, change("Name=Demo", "Name=demo"), `line 3 is "Name=demo"`},
+		"another program":   {entry, change("Exec=demo", "Exec=other"), `line 5 is "Exec=other"`},
+		"another icon":      {entry, change("Icon=com", "Icon=org"), `line 6 is "Icon=org`},
+		"shown in the menu": {entry, change("NoDisplay=true", "NoDisplay=false"), `is "NoDisplay=false"`},
+		"a key twice":       {entry, change("Exec=demo", "Exec=demo\nExec=other"), `line 6 is "Exec=other"`},
+		"another key":       {entry, change("NoDisplay=true", "NoDisplay=true\nDBusActivatable=true"), "DBusActivatable"},
+		"a name in German":  {entry, change("Exec=demo", "Name[de]=x\nExec=demo"), "Name[de]"},
 		"no drawing":        {scaled, nil, "the drawing of demo"},
 		"another drawing":   {scaled, []byte("<svg/>"), "is not the drawing"},
 		"no picture":        {small, nil, "a picture of demo"},

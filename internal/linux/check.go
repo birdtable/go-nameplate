@@ -11,11 +11,12 @@ import (
 )
 
 // Check reads an unpacked package, whose root holds usr, against plate and its
-// drawing: each part's entry, with its name, what it starts and its icon, and
-// the icon's files. It returns every fault it finds. It does not stand in for
+// drawing: each part's entry, which has to be as Write makes it, and the icon's
+// files. It returns every fault it finds. It does not stand in for
 // desktop-file-validate.
 func Check(plate nameplate.Nameplate, drawing []byte, unpacked fs.FS) error {
-	if err := valid(plate); err != nil {
+	plate, err := parsed(plate)
+	if err != nil {
 		return fmt.Errorf("linux: %w", err)
 	}
 	var faults []error
@@ -29,61 +30,29 @@ func Check(plate nameplate.Nameplate, drawing []byte, unpacked fs.FS) error {
 	return nil
 }
 
+// checkEntry holds an entry to the bytes Write gives it: any other key could
+// change what is shown or started.
 func checkEntry(unpacked fs.FS, all nameplate.Linux, part nameplate.Part) []error {
 	name := entryPath(part)
 	data, err := fs.ReadFile(unpacked, name)
 	if err != nil {
 		return []error{fmt.Errorf("the entry of %s: %w", part.Name, err)}
 	}
-	got, err := values(string(data))
-	if err != nil {
-		return []error{fmt.Errorf("%s: %w", name, err)}
-	}
-	categories := ""
-	if len(all.Categories) > 0 {
-		categories = strings.Join(all.Categories, ";") + ";"
-	}
-	var faults []error
-	for _, want := range []struct{ key, value string }{
-		{"Type", "Application"},
-		{"Name", escape(part.Title)},
-		{"Comment", escape(all.Comment)},
-		{"Exec", part.Name},
-		{"Icon", part.Identifier},
-		{"Categories", categories},
-		{"NoDisplay", "true"},
-	} {
-		if got[want.key] != want.value {
-			faults = append(faults, fmt.Errorf("%s: %s is %q, not %q", name, want.key, got[want.key], want.value))
+	got, want := strings.Split(string(data), "\n"), strings.Split(string(entry(all, part)), "\n")
+	for i := range max(len(got), len(want)) {
+		g, w := at(got, i), at(want, i)
+		if g != w {
+			return []error{fmt.Errorf("%s: line %d is %q, not %q", name, i+1, g, w)}
 		}
 	}
-	return faults
+	return nil
 }
 
-// values gives the keys of the group [Desktop Entry], as they are written. A
-// key in a second place is a fault, since readers differ on which one counts.
-func values(data string) (map[string]string, error) {
-	got := map[string]string{}
-	group := ""
-	for line := range strings.Lines(data) {
-		line = strings.TrimSuffix(line, "\n")
-		switch {
-		case line == "" || strings.HasPrefix(line, "#"):
-		case strings.HasPrefix(line, "["):
-			group = line
-		case group == "[Desktop Entry]":
-			key, value, found := strings.Cut(line, "=")
-			if !found {
-				return nil, fmt.Errorf("the line %q has no '='", line)
-			}
-			key = strings.TrimRight(key, " ")
-			if _, twice := got[key]; twice {
-				return nil, fmt.Errorf("the key %s is there twice", key)
-			}
-			got[key] = strings.TrimLeft(value, " ")
-		}
+func at(lines []string, i int) string {
+	if i < len(lines) {
+		return lines[i]
 	}
-	return got, nil
+	return ""
 }
 
 func checkIcons(unpacked fs.FS, drawing []byte, part nameplate.Part) []error {
