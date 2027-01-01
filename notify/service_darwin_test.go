@@ -54,11 +54,28 @@ func TestAnAppThatDoesNotHoldTheProgramIsNotTaken(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	link := filepath.Join(t.TempDir(), "link")
-	if err := os.Symlink(folder, link); err != nil {
+	program := filepath.Join(folder, "Demo.app", "Contents", "MacOS", "Demo")
+	if err := os.WriteFile(program, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	program := filepath.Join(folder, "Demo.app", "Contents", "MacOS", "Demo")
+	link := filepath.Join(t.TempDir(), "link")
+	programs, contents := filepath.Join(folder, "Programs.app"), filepath.Join(folder, "Contents.app")
+	linked := filepath.Join(folder, "Other.app", "Contents", "MacOS", "Demo")
+	for _, app := range []string{filepath.Join(programs, "Contents"), contents} {
+		if err := os.MkdirAll(app, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for at, to := range map[string]string{
+		link: folder,
+		filepath.Join(programs, "Contents", "MacOS"): filepath.Dir(program),
+		filepath.Join(contents, "Contents"):          filepath.Join(folder, "Demo.app", "Contents"),
+		linked:                                       program,
+	} {
+		if err := os.Symlink(to, at); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for name, c := range map[string]struct {
 		app, program string
 		good         bool
@@ -69,6 +86,10 @@ func TestAnAppThatDoesNotHoldTheProgramIsNotTaken(t *testing.T) {
 		"another app":               {filepath.Join(folder, "Other.app"), program, false},
 		"an app that is not there":  {filepath.Join(folder, "None.app"), program, false},
 		"a program outside any app": {folder, filepath.Join(folder, "demo"), false},
+		"its programs are a link":   {programs, program, false},
+		"its contents are a link":   {contents, program, false},
+		"started through that link": {programs, filepath.Join(programs, "Contents", "MacOS", "Demo"), false},
+		"its program is a link":     {filepath.Join(folder, "Other.app"), linked, false},
 		"a folder that is no app":   {"/opt/demo", "/opt/demo/Contents/MacOS/Demo", false},
 	} {
 		if got := holds(c.app, c.program); got != c.good {

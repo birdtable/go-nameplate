@@ -119,7 +119,8 @@ err := notify.Send(ctx, part, "Copy finished", "All 12 files are there.")
 ```
 
 No error means that the system took the notification, never that somebody saw it. `Send` cleans title and text,
-and shows them as written, never as markup.
+and shows them as written, never as markup. On GNOME a web address in the text can be clicked, also when
+somebody else wrote it. Don't pass on text from people you don't trust as if your program said it.
 
 - **Linux:** it goes to the desktop's own service. `Register` has nothing to do.
 - **Windows:** `Register` writes the name and the icon's path into the user's registry. Call it at each start,

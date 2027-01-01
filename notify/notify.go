@@ -92,7 +92,7 @@ import (
 var (
 	// ErrNotAsked says that nobody was asked yet whether this program may notify: see [Register]. It is for
 	// macOS alone.
-	ErrNotAsked = errors.New("notify: nobody has answered yet whether this program may notify")
+	ErrNotAsked = errors.New("notify: nobody was asked yet whether this program may notify")
 	// ErrOff says that a person or an administrator has turned this program's notifications off. On macOS
 	// it is also the answer while the question of Register is open.
 	ErrOff = errors.New("notify: the notifications of this program are turned off")

@@ -3,7 +3,9 @@ package notify
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -176,17 +178,35 @@ func holds(app, executable string) bool {
 	if !strings.HasSuffix(app, ".app") {
 		return false
 	}
-	programs, folder := filepath.Join(app, "Contents", "MacOS"), filepath.Dir(executable)
-	if programs == folder {
-		return true
+	programs := filepath.Join(app, "Contents", "MacOS")
+	if _, err := os.Lstat(app); errors.Is(err, fs.ErrNotExist) {
+		// It was moved away while the program ran.
+		return programs == filepath.Dir(executable)
 	}
-	// The same folder by another path, through a link.
-	a, err := os.Stat(programs)
+	// A link may lead to the app. None may lie below it.
+	place, err := filepath.EvalSymlinks(app)
 	if err != nil {
 		return false
 	}
-	b, err := os.Stat(folder)
-	return err == nil && os.SameFile(a, b)
+	inside, err := filepath.EvalSymlinks(programs)
+	if err != nil || inside != filepath.Join(place, "Contents", "MacOS") {
+		return false
+	}
+	program, err := filepath.EvalSymlinks(executable)
+	if err != nil {
+		return false
+	}
+	return sameFolder(inside, filepath.Dir(program))
+}
+
+// sameFolder says whether a and b are one folder, also when their names differ in case alone.
+func sameFolder(a, b string) bool {
+	one, err := os.Stat(a)
+	if err != nil {
+		return false
+	}
+	other, err := os.Stat(b)
+	return err == nil && os.SameFile(one, other)
 }
 
 // runs says whether a program in an app with the identifier own is the part with the identifier want.
