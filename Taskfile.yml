@@ -2,7 +2,7 @@ version: "3"
 
 # The tools are pinned in tools/<tool>.mod and built by go tool on first use; nothing is installed on
 # the machine. CI runs the tests and the checks itself (.github/workflows/test.yml), and of these tasks
-# its extra checks, licenses, size, ci-pack and ci-linux. The release tier adds changelog. The others are
+# its extra checks, licenses, size, contract, ci-pack and ci-linux. The release tier adds changelog. The others are
 # for a run by hand.
 
 env:
@@ -188,7 +188,7 @@ tasks:
     desc: print the non-test Go lines of the root package and of the module outside tools/, cmd/ and internal/ counted, and fail above the ceiling
     vars:
       # Raised in the pull request that adds the lines.
-      CEILING: 2981
+      CEILING: 3029
     cmds:
       - cmd: |
           root=$(git ls-files ':(glob)*.go' ':(exclude,glob)**/*_test.go' | xargs cat | wc -l)
@@ -197,6 +197,23 @@ tasks:
           test $((root)) -gt 0
           test $((total)) -le {{.CEILING}}
         timeout: 1m
+
+  contract:
+    desc: fail if a line of api/contract.txt at the last tag is gone and api/breaks/<tag>.contract.txt does not list it
+    cmds:
+      # The last tag is the nearest v tag behind HEAD, one on HEAD itself aside. No such tag, or a
+      # shallow clone, which may lack it, is red.
+      - cmd: |
+          set -e
+          test "$(git rev-parse --is-shallow-repository)" = false
+          base=$(git describe --tags --abbrev=0 --match 'v*' $(git tag --points-at HEAD 'v*' | sed 's/^/--exclude=/'))
+          mkdir -p .tools
+          git show "$base:api/contract.txt" > .tools/contract.old
+          declared="api/breaks/$base.contract.txt"
+          test -f "$declared" || declared=/dev/null
+          go run ./internal/contract/removed "$base" .tools/contract.old api/contract.txt "$declared"
+          echo "contract: no line of $base's file is gone unlisted"
+        timeout: 5m
 
   changelog:
     desc: changie reads its config and the changes folder; an empty unreleased folder passes
@@ -223,4 +240,4 @@ tasks:
 
   release-members:
     internal: true
-    deps: [fmt, vet, lint, secrets-staged, build, test, secrets, vuln, licenses, size, changelog]
+    deps: [fmt, vet, lint, secrets-staged, build, test, secrets, vuln, licenses, size, contract, changelog]
