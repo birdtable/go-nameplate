@@ -118,7 +118,7 @@ func TestReadRefusesAHostileArchive(t *testing.T) {
 		{"a path out of the folder", []tar.Header{file("../demo")}, "no clean path"},
 		{"a path out and in again", []tar.Header{file("a/../../demo")}, "no clean path"},
 		{"an absolute path", []tar.Header{file("/etc/demo")}, "no clean path"},
-		{"a name too long", []tar.Header{file(strings.Repeat("a", 1025))}, "1025 bytes long, and the most is 1024"},
+		{"a name too long", []tar.Header{file(strings.Repeat(strings.Repeat("a", 127)+"/", 8) + "a")}, "1025 bytes long, and the most is 1024"},
 		{"a name of too many folders", []tar.Header{file(strings.Repeat("a/", 32) + "a")}, "has 33 parts, and the most is 32"},
 		{"a path with a backslash", []tar.Header{file(`..\demo`)}, "cannot be kept on every system"},
 		{"a device's name", []tar.Header{file("docs/NUL")}, "cannot be kept on every system"},
