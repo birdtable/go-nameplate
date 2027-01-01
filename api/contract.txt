@@ -13,6 +13,7 @@ cmd/nameplate	TestAPackThatFailsChangesNothing	all	A pack that fails leaves the 
 cmd/nameplate	TestAReleaseFileThatIsALinkIsRefused	darwin,linux	Neither the archive nor the checksum file may be a link.
 cmd/nameplate	TestCheckIsRedForAProjectThatCannotBePacked	all	check is red for a data file or a drawing that cannot be packed.
 cmd/nameplate	TestCheckRefusesAReleaseThatIsNotTheOnePacked	all	check refuses another version, a changed archive and a checksum that does not fit.
+cmd/nameplate	TestLinuxRefusesACallAndWritesNothing	all	linux refuses a wrong call and writes nothing when it cannot draw.
 cmd/nameplate	TestPackReplacesTheArchiveAndItsLine	all	pack writes the archive and its own line alone, and the same input gives the same bytes.
 cmd/nameplate	TestTheExitCodeTellsAWrongCallFromARedCheck	all	The command ends with 0 for good, 1 for red and 2 for a wrong call.
 internal/archive	TestReadRefusesAHostileArchive	all	An archive with a path or a link out of its folder is refused.

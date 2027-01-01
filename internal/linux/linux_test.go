@@ -43,6 +43,16 @@ func picture(size int) ([]byte, error) {
 	return b.Bytes(), err
 }
 
+// colored is a PNG of that size that picture does not give.
+func colored(t *testing.T, size int) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, size, size))); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
 // written is the tree Write makes of p, read back.
 func written(t *testing.T, p nameplate.Nameplate) fstest.MapFS {
 	t.Helper()
@@ -98,6 +108,15 @@ func TestWriteGivesTheSameBytesTwice(t *testing.T) {
 	}
 }
 
+func TestTextThatIsNotUTF8IsNotWritten(t *testing.T) {
+	t.Parallel()
+	p := plate()
+	p.Linux.Comment = "a\xffb"
+	if data := string(written(t, p)[entry].Data); !strings.Contains(data, "\nComment=a\ufffdb\n") {
+		t.Errorf("entry = %q", data)
+	}
+}
+
 func TestAFirstSpaceOfACommentIsKept(t *testing.T) {
 	t.Parallel()
 	p := plate()
@@ -140,7 +159,7 @@ func TestWriteRefusesAndWritesNothing(t *testing.T) {
 
 func TestCheckTakesWhatWriteMakes(t *testing.T) {
 	t.Parallel()
-	if err := linux.Check(plate(), []byte(drawing), written(t, plate())); err != nil {
+	if err := linux.Check(plate(), []byte(drawing), picture, written(t, plate())); err != nil {
 		t.Error(err)
 	}
 }
@@ -159,16 +178,19 @@ func TestCheckNamesEveryFault(t *testing.T) {
 		says string
 	}{
 		"no entry":          {entry, nil, "the entry of demo"},
-		"another name":      {entry, change("Name=Demo", "Name=demo"), "Name is"},
-		"another program":   {entry, change("Exec=demo", "Exec=other"), "Exec is"},
-		"another icon":      {entry, change("Icon=com", "Icon=org"), "Icon is"},
-		"shown in the menu": {entry, change("NoDisplay=true", "NoDisplay=false"), "NoDisplay is"},
-		"a key twice":       {entry, change("Exec=demo", "Exec=demo\nExec=other"), "there twice"},
+		"another name":      {entry, change("Name=Demo", "Name=demo"), `line 3 is "Name=demo"`},
+		"another program":   {entry, change("Exec=demo", "Exec=other"), `line 5 is "Exec=other"`},
+		"another icon":      {entry, change("Icon=com", "Icon=org"), `line 6 is "Icon=org`},
+		"shown in the menu": {entry, change("NoDisplay=true", "NoDisplay=false"), `is "NoDisplay=false"`},
+		"a key twice":       {entry, change("Exec=demo", "Exec=demo\nExec=other"), `line 6 is "Exec=other"`},
+		"another key":       {entry, change("NoDisplay=true", "NoDisplay=true\nDBusActivatable=true"), "DBusActivatable"},
+		"a name in German":  {entry, change("Exec=demo", "Name[de]=x\nExec=demo"), "Name[de]"},
 		"no drawing":        {scaled, nil, "the drawing of demo"},
 		"another drawing":   {scaled, []byte("<svg/>"), "is not the drawing"},
 		"no picture":        {small, nil, "a picture of demo"},
 		"a picture too big": {small, other, "1 by 1 pixels"},
 		"a broken picture":  {small, []byte("x"), "not a PNG"},
+		"another picture":   {small, colored(t, 16), "is not the drawing's picture"},
 	} {
 		tree := maps.Clone(whole)
 		if c.data == nil {
@@ -176,7 +198,7 @@ func TestCheckNamesEveryFault(t *testing.T) {
 		} else {
 			tree[c.file] = &fstest.MapFile{Data: c.data}
 		}
-		if err := linux.Check(plate(), []byte(drawing), tree); err == nil || !strings.Contains(err.Error(), c.says) {
+		if err := linux.Check(plate(), []byte(drawing), picture, tree); err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: %v, want an error that says %q", name, err, c.says)
 		}
 	}

@@ -55,22 +55,16 @@ func Write(plate nameplate.Nameplate, drawing []byte, pictures Pictures, out str
 // tree is every file of the package by its path. It is whole before the first
 // byte is written, so a refusal leaves nothing behind.
 func tree(plate nameplate.Nameplate, drawing []byte, pictures Pictures) (map[string][]byte, error) {
-	if err := valid(plate); err != nil {
+	plate, err := parsed(plate)
+	if err != nil {
 		return nil, err
 	}
 	if len(drawing) == 0 {
 		return nil, errors.New("the drawing is empty")
 	}
-	drawn := map[int][]byte{}
-	for _, size := range sizes() {
-		picture, err := pictures(size)
-		if err != nil {
-			return nil, fmt.Errorf("the picture of size %d: %w", size, err)
-		}
-		if err := sized(picture, size); err != nil {
-			return nil, fmt.Errorf("the picture of size %d: %w", size, err)
-		}
-		drawn[size] = picture
+	drawn, err := drawAll(pictures)
+	if err != nil {
+		return nil, err
 	}
 	files := map[string][]byte{}
 	for _, part := range plate.Parts {
@@ -83,17 +77,36 @@ func tree(plate nameplate.Nameplate, drawing []byte, pictures Pictures) (map[str
 	return files, nil
 }
 
-// valid holds a nameplate made in code to what Parse holds a file to: no value
-// can then break a line of an entry, or lead a path out of its folder.
-func valid(plate nameplate.Nameplate) error {
+// drawAll is the picture of each size, each one a PNG of that size.
+func drawAll(pictures Pictures) (map[int][]byte, error) {
+	drawn := map[int][]byte{}
+	for _, size := range sizes() {
+		picture, err := pictures(size)
+		if err != nil {
+			return nil, fmt.Errorf("the picture of size %d: %w", size, err)
+		}
+		if err := sized(picture, size); err != nil {
+			return nil, fmt.Errorf("the picture of size %d: %w", size, err)
+		}
+		drawn[size] = picture
+	}
+	return drawn, nil
+}
+
+// parsed holds a nameplate made in code to what Parse holds a file to: no value
+// can then break a line of an entry, or lead a path out of its folder. What
+// follows uses the nameplate it returns, in which text that is not UTF-8 has
+// been replaced.
+func parsed(plate nameplate.Nameplate) (nameplate.Nameplate, error) {
 	data, err := json.Marshal(plate)
 	if err != nil {
-		return fmt.Errorf("the nameplate: %w", err)
+		return nameplate.Nameplate{}, fmt.Errorf("the nameplate: %w", err)
 	}
-	if _, err := nameplate.Parse(data); err != nil {
-		return fmt.Errorf("the nameplate: %w", err)
+	plate, err = nameplate.Parse(data)
+	if err != nil {
+		return nameplate.Nameplate{}, fmt.Errorf("the nameplate: %w", err)
 	}
-	return nil
+	return plate, nil
 }
 
 func sized(picture []byte, size int) error {
