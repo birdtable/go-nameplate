@@ -43,6 +43,16 @@ func picture(size int) ([]byte, error) {
 	return b.Bytes(), err
 }
 
+// colored is a PNG of that size that picture does not give.
+func colored(t *testing.T, size int) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	if err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, size, size))); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
 // written is the tree Write makes of p, read back.
 func written(t *testing.T, p nameplate.Nameplate) fstest.MapFS {
 	t.Helper()
@@ -149,7 +159,7 @@ func TestWriteRefusesAndWritesNothing(t *testing.T) {
 
 func TestCheckTakesWhatWriteMakes(t *testing.T) {
 	t.Parallel()
-	if err := linux.Check(plate(), []byte(drawing), written(t, plate())); err != nil {
+	if err := linux.Check(plate(), []byte(drawing), picture, written(t, plate())); err != nil {
 		t.Error(err)
 	}
 }
@@ -180,6 +190,7 @@ func TestCheckNamesEveryFault(t *testing.T) {
 		"no picture":        {small, nil, "a picture of demo"},
 		"a picture too big": {small, other, "1 by 1 pixels"},
 		"a broken picture":  {small, []byte("x"), "not a PNG"},
+		"another picture":   {small, colored(t, 16), "is not the drawing's picture"},
 	} {
 		tree := maps.Clone(whole)
 		if c.data == nil {
@@ -187,7 +198,7 @@ func TestCheckNamesEveryFault(t *testing.T) {
 		} else {
 			tree[c.file] = &fstest.MapFile{Data: c.data}
 		}
-		if err := linux.Check(plate(), []byte(drawing), tree); err == nil || !strings.Contains(err.Error(), c.says) {
+		if err := linux.Check(plate(), []byte(drawing), picture, tree); err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: %v, want an error that says %q", name, err, c.says)
 		}
 	}

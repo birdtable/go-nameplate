@@ -29,7 +29,7 @@ jobs:
     with:
       select: 'off'
       gragas: blocking
-      extra-checks: '[{"task":"licenses", "paths":["**"]}, {"task":"ci-draw", "timeout":10, "paths":["**"]}]'
+      extra-checks: '[{"task":"licenses", "paths":["**"]}, {"task":"ci-draw", "timeout":10, "paths":["**"]}, {"task":"ci-linux", "timeout":15, "paths":["**"]}]'
       fetch-depth: 0
       cache: 'off'
       draft: full

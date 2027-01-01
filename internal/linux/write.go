@@ -62,6 +62,23 @@ func tree(plate nameplate.Nameplate, drawing []byte, pictures Pictures) (map[str
 	if len(drawing) == 0 {
 		return nil, errors.New("the drawing is empty")
 	}
+	drawn, err := drawAll(pictures)
+	if err != nil {
+		return nil, err
+	}
+	files := map[string][]byte{}
+	for _, part := range plate.Parts {
+		files[entryPath(part)] = entry(plate.Linux, part)
+		files[drawingPath(part)] = drawing
+		for size, picture := range drawn {
+			files[picturePath(part, size)] = picture
+		}
+	}
+	return files, nil
+}
+
+// drawAll is the picture of each size, each one a PNG of that size.
+func drawAll(pictures Pictures) (map[int][]byte, error) {
 	drawn := map[int][]byte{}
 	for _, size := range sizes() {
 		picture, err := pictures(size)
@@ -73,15 +90,7 @@ func tree(plate nameplate.Nameplate, drawing []byte, pictures Pictures) (map[str
 		}
 		drawn[size] = picture
 	}
-	files := map[string][]byte{}
-	for _, part := range plate.Parts {
-		files[entryPath(part)] = entry(plate.Linux, part)
-		files[drawingPath(part)] = drawing
-		for size, picture := range drawn {
-			files[picturePath(part, size)] = picture
-		}
-	}
-	return files, nil
+	return drawn, nil
 }
 
 // parsed holds a nameplate made in code to what Parse holds a file to: no value

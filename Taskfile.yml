@@ -63,6 +63,31 @@ tasks:
       - cmd: go run ./cmd/nameplate check --data cmd/nameplate/testdata/nameplate.json --resvg .tools/bin/resvg
         timeout: 5m
 
+  ci-linux:
+    desc: a deb and an rpm of the sample project, built with the pinned nfpm, unpacked and checked (Linux)
+    vars:
+      LINUX: go run ./cmd/nameplate linux --data cmd/nameplate/testdata/nameplate.json --resvg .tools/bin/resvg
+    cmds:
+      - cmd: sudo apt-get update && sudo apt-get install -y desktop-file-utils rpm2cpio cpio
+        timeout: 5m
+      - cmd: '{{.TOOL}}/hatch.mod hatch tools fetch --platform {{OS}}/{{ARCH}} resvg'
+        timeout: 10m
+      - cmd: '{{.LINUX}} --out dist/linux'
+        timeout: 5m
+      # The same input gives the same bytes.
+      - cmd: '{{.LINUX}} --out dist/again && diff -r dist/linux dist/again'
+        timeout: 5m
+      - for: [deb, rpm]
+        cmd: '{{.TOOL}}/nfpm.mod nfpm package --config cmd/nameplate/testdata/nfpm.yaml --packager {{.ITEM}} --target dist/demo.{{.ITEM}}'
+        timeout: 10m
+      - cmd: dpkg-deb -x dist/demo.deb dist/deb
+        timeout: 1m
+      - cmd: mkdir -p dist/rpm && rpm2cpio dist/demo.rpm | cpio -idm -D dist/rpm
+        timeout: 1m
+      - for: [deb, rpm]
+        cmd: '{{.LINUX}} --unpacked dist/{{.ITEM}} && desktop-file-validate dist/{{.ITEM}}/usr/share/applications/*.desktop'
+        timeout: 5m
+
   secrets:
     desc: gitleaks over the committed history
     cmds:

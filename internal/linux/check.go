@@ -11,18 +11,22 @@ import (
 )
 
 // Check reads an unpacked package, whose root holds usr, against plate and its
-// drawing: each part's entry, which has to be as Write makes it, and the icon's
-// files. It returns every fault it finds. It does not stand in for
+// drawing: each part's entry and icon files, which have to be as Write makes them
+// with the same pictures. It returns every fault it finds. It does not stand in for
 // desktop-file-validate.
-func Check(plate nameplate.Nameplate, drawing []byte, unpacked fs.FS) error {
+func Check(plate nameplate.Nameplate, drawing []byte, pictures Pictures, unpacked fs.FS) error {
 	plate, err := parsed(plate)
+	if err != nil {
+		return fmt.Errorf("linux: %w", err)
+	}
+	drawn, err := drawAll(pictures)
 	if err != nil {
 		return fmt.Errorf("linux: %w", err)
 	}
 	var faults []error
 	for _, part := range plate.Parts {
 		faults = append(faults, checkEntry(unpacked, plate.Linux, part)...)
-		faults = append(faults, checkIcons(unpacked, drawing, part)...)
+		faults = append(faults, checkIcons(unpacked, drawing, drawn, part)...)
 	}
 	if err := errors.Join(faults...); err != nil {
 		return fmt.Errorf("linux: %w", err)
@@ -55,7 +59,7 @@ func at(lines []string, i int) string {
 	return ""
 }
 
-func checkIcons(unpacked fs.FS, drawing []byte, part nameplate.Part) []error {
+func checkIcons(unpacked fs.FS, drawing []byte, drawn map[int][]byte, part nameplate.Part) []error {
 	var faults []error
 	name := drawingPath(part)
 	if data, err := fs.ReadFile(unpacked, name); err != nil {
@@ -72,6 +76,8 @@ func checkIcons(unpacked fs.FS, drawing []byte, part nameplate.Part) []error {
 		}
 		if err := sized(data, size); err != nil {
 			faults = append(faults, fmt.Errorf("%s: %w", name, err))
+		} else if !bytes.Equal(data, drawn[size]) {
+			faults = append(faults, fmt.Errorf("%s is not the drawing's picture", name))
 		}
 	}
 	return faults
