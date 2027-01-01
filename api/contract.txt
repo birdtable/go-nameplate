@@ -44,7 +44,6 @@ notify	TestSendEscapesTheTextForAServiceThatReadsMarkup	linux	A text is shown as
 notify	TestSendGivesTheErrorOfARefusedNotification	linux	A notification that the service refuses gives the error of the service.
 notify	TestSendHandsOverEveryField	linux	Send hands over the name, the icon, the title and the text, and no hint.
 notify	TestSendReachesNoBusWithARefusedIdentifier	linux	Send with a refused identifier makes no call to the bus.
-notify	TestSendSaysThatThisSystemHasNoServiceYet	darwin	On macOS Send gives ErrNoService.
 notify	TestSendSaysWhenNothingShowsNotifications	linux	Without a session bus, or without a service on it, Send gives ErrNoService.
 notify	TestSendSendsNothingWhenTheServiceDoesNotSayWhatItShows	linux	Send gives the error and sends nothing when the service does not say what it can show.
 notify	TestSendWithoutAKeyGivesErrNoApp	windows	Without a key that has a name Send gives ErrNoApp.

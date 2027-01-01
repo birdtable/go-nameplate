@@ -77,11 +77,11 @@ type message struct {
 	text       string
 }
 
-// Register makes p known to the system as a sender of notifications. On Windows it writes p's name into the
-// registry, for the user who runs the program, and the path of p's picture when that file is there: the
-// package's own text says which one it is. Calling it again writes both anew, so call it each time the
-// program starts: an update can move the file. On Linux there is nothing to make known, so it does nothing
-// there, and nothing yet on macOS. Call it all the same, before the first [Send].
+// Register makes p known to the system as a sender of notifications: call it before the first [Send]. On
+// Windows it writes p's name into the user's registry, and the path of p's picture when that file is there.
+// Call it there each time the program starts: an update can move the file. On Linux and macOS it does
+// nothing in this version. On macOS a later version is meant to ask the person whether p may notify, so call
+// it there at a moment when a person is present, and not when a service starts.
 //
 // It refuses a part whose identifier is not of the form com.example.program.
 func Register(ctx context.Context, p nameplate.Part) error {
@@ -95,12 +95,12 @@ func Register(ctx context.Context, p nameplate.Part) error {
 }
 
 // Send hands the system a notification of p with this title and text. The package's own text says what it
-// changes in them.
+// changes in them. On Linux and Windows p may be any part, not only the one that is running. On macOS a
+// later version is expected to send for the running part alone, which is not tried yet.
 //
-// It waits for the system's answer for as long as ctx allows, so give it one that ends. On Linux ctx does
-// not end the dialling of the session bus, which comes before that. Windows may still show a notification
-// whose ctx ended while Send waited. Send refuses a part whose identifier is not of the form
-// com.example.program, and sends nothing then.
+// It waits for the system's answer while ctx allows, so give it one that ends. On Linux ctx does not end
+// the dialling of the session bus before that. Windows may still show a notification whose ctx ended while
+// Send waited. Send sends nothing for a part whose identifier is not of the form com.example.program.
 func Send(ctx context.Context, p nameplate.Part, title, text string) error {
 	if err := check(p); err != nil {
 		return err
