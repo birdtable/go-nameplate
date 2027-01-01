@@ -48,14 +48,14 @@ func PackZip(dst io.Writer, src io.ReaderAt, size int64, release Release) error 
 			return err
 		}
 	}
-	icon, err := drawIcon(release.Pictures)
+	icon, picture, err := drawAll(release)
 	if err != nil {
 		return err
 	}
 	out := zip.NewWriter(dst)
 	for _, file := range archive.File {
 		if part, ok := parts[file]; ok {
-			err = packProgram(out, file, part, release, icon)
+			err = packProgram(out, file, part, release, icon, picture)
 		} else if err = out.Copy(file); err != nil { // the entry's compressed bytes, as they are
 			err = fmt.Errorf("%s: %w", file.Name, err)
 		}
@@ -72,8 +72,8 @@ func PackZip(dst io.Writer, src io.ReaderAt, size int64, release Release) error 
 	return nil
 }
 
-// packProgram writes part's program, read from file, and its picture when the data file asks for one.
-func packProgram(out *zip.Writer, file *zip.File, part nameplate.Part, release Release, icon *winres.Icon) error {
+// packProgram writes part's program, read from file, and the picture beside it unless that is nil.
+func packProgram(out *zip.Writer, file *zip.File, part nameplate.Part, release Release, icon *winres.Icon, picture []byte) error {
 	own, err := detailsOf(release.Plate, part, release.Version)
 	if err != nil {
 		return err
@@ -86,11 +86,7 @@ func packProgram(out *zip.Writer, file *zip.File, part nameplate.Part, release R
 	if err != nil {
 		return fmt.Errorf("%s: %w", file.Name, err)
 	}
-	if err := add(out, headerOf(file), stamped); err != nil || !release.Plate.Windows.Picture {
-		return err
-	}
-	picture, err := icoOf(icon)
-	if err != nil {
+	if err := add(out, headerOf(file), stamped); err != nil || picture == nil {
 		return err
 	}
 	return add(out, pictureHeader(file, part), picture)
@@ -147,7 +143,7 @@ func CheckZip(src io.ReaderAt, size int64, release Release) error {
 	if err != nil {
 		return err
 	}
-	icon, err := drawIcon(release.Pictures)
+	icon, picture, err := drawAll(release)
 	if err != nil {
 		return err
 	}
@@ -165,8 +161,8 @@ func CheckZip(src io.ReaderAt, size int64, release Release) error {
 		if err == nil {
 			err = verify(exe, own, icon)
 		}
-		if err == nil && release.Plate.Windows.Picture {
-			err = verifyPicture(archive.File, pictureHeader(file, part).Name, icon)
+		if err == nil && picture != nil {
+			err = verifyPicture(archive.File, pictureHeader(file, part).Name, picture)
 		}
 		if err != nil {
 			failed = append(failed, fmt.Errorf("%s: %w", file.Name, err))
@@ -175,15 +171,11 @@ func CheckZip(src io.ReaderAt, size int64, release Release) error {
 	return errors.Join(failed...)
 }
 
-// verifyPicture holds the picture of that name to the icon, byte for byte.
-func verifyPicture(files []*zip.File, name string, icon *winres.Icon) error {
+// verifyPicture holds the picture of that name to the one wanted, byte for byte.
+func verifyPicture(files []*zip.File, name string, want []byte) error {
 	at := slices.IndexFunc(files, func(file *zip.File) bool { return file.Name == name })
 	if at < 0 {
 		return fmt.Errorf("the archive has no %s, its picture", name)
-	}
-	want, err := icoOf(icon)
-	if err != nil {
-		return err
 	}
 	got, err := read(files[at], int64(len(want)))
 	if err != nil {

@@ -210,7 +210,7 @@ func TestPackZipKeepsTheOtherResourcesAndReplacesItsOwn(t *testing.T) {
 		t.Fatal(err)
 	}
 	set.SetVersionInfo(old)
-	oldIcon, err := drawIcon(drawing(color.NRGBA{G: 255, A: 255}))
+	oldIcon, _, err := drawAll(Release{Pictures: drawing(color.NRGBA{G: 255, A: 255})})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -326,6 +326,27 @@ func withPictures() Release {
 	return release
 }
 
+// shownSizes is the sizes at which an .ico file holds a picture of the one colour that a notification can
+// show. Windows shows none that has no alpha channel, which a picture read back as *image.NRGBA has.
+func shownSizes(t *testing.T, ico []byte, want color.NRGBA) (sizes []int) {
+	t.Helper()
+	if len(ico) < 6 {
+		t.Fatalf("no picture, %d bytes", len(ico))
+	}
+	for i := range int(binary.LittleEndian.Uint16(ico[4:])) {
+		at := binary.LittleEndian.Uint32(ico[6+16*i+12:])
+		picture, err := png.Decode(bytes.NewReader(ico[at:]))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if alpha, ok := picture.(*image.NRGBA); ok && alpha.NRGBAAt(0, 0) == want {
+			sizes = append(sizes, alpha.Rect.Dx())
+		}
+	}
+	slices.Sort(sizes)
+	return sizes
+}
+
 // What it costs when this fails: a notification has no icon, a project that asked for nothing gets files it
 // does not know, or the same input gives other bytes.
 func TestPackZipPutsAPictureBesideEachProgramThatAsksForIt(t *testing.T) {
@@ -340,17 +361,9 @@ func TestPackZipPutsAPictureBesideEachProgramThatAsksForIt(t *testing.T) {
 		t.Error("the same input gave other bytes")
 	}
 	with, without := unzip(t, out), unzip(t, packed(t, archive, demoRelease()))
-	icon, err := drawIcon(demoRelease().Pictures)
-	if err != nil {
-		t.Fatal(err)
-	}
-	want, err := icoOf(icon)
-	if err != nil {
-		t.Fatal(err)
-	}
 	for _, name := range []string{"demo.ico", "bin/demo-engine.ico"} {
-		if !bytes.Equal(with[name], want) {
-			t.Errorf("%s is not the drawing, %d bytes", name, len(with[name]))
+		if got, want := shownSizes(t, with[name], color.NRGBA{R: 255, B: 255, A: 255}), iconSizes(); !slices.Equal(got, slices.Sorted(slices.Values(want))) {
+			t.Errorf("%s shows the drawing in the sizes %v, want %v", name, got, want)
 		}
 		delete(with, name)
 	}
