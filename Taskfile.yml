@@ -92,6 +92,9 @@ tasks:
           {{.AT}}/nameplate check --data {{.DATA}} --version v1.2.3 --checksums {{.AT}}/first/checksums.txt
           --resvg .tools/bin/resvg {{.AT}}/first/demo_amd64.tar.gz {{.AT}}/first/demo_arm64.tar.gz
         timeout: 5m
+      # A release tool's own look at what pack wrote, as a project's release runs it.
+      - cmd: '{{.TOOL}}/hatch.mod hatch release check --dist {{.AT}}/first demo_amd64.tar.gz demo_arm64.tar.gz'
+        timeout: 5m
       # Another tool unpacks it, and every typed name is there.
       - for: [amd64, arm64]
         cmd: |
@@ -166,6 +169,9 @@ tasks:
       - cmd: >-
           {{.AT}}/nameplate check --data {{.DATA}} --version v1.2.3 --checksums {{.AT}}/first/checksums.txt
           --resvg .tools/bin/resvg {{.AT}}/first/demo_amd64.zip {{.AT}}/first/demo_arm64.zip
+        timeout: 5m
+      # A release tool's own look at what pack wrote, as a project's release runs it.
+      - cmd: '{{.TOOL}}/hatch.mod hatch release check --dist {{.AT}}/first demo_amd64.zip demo_arm64.zip'
         timeout: 5m
 
   ci-linux:
