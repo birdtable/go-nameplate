@@ -1,0 +1,3 @@
+kind: Added
+body: "`nameplate.json` takes the optional field `windows.picture`. With it `nameplate pack` puts the drawing beside each program of a Windows zip, as `<typed name>.ico`, `nameplate check` holds it to the drawing, and `notify.Register` writes its path into the registry, so that the program's notifications have it as their icon. The library reads the field as `Nameplate.Windows.Picture`."
+time: 2027-01-01T03:30:00Z

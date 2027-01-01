@@ -14,10 +14,13 @@
 //
 // On Windows a sender has a key in the registry, under Software\Classes\AppUserModelId of the user who runs
 // the program, named by the part's identifier. Register writes it, Forget deletes it, and without it Send
-// gives [ErrNoApp] and sends nothing. A title or a text that starts with "ms-resource:" is a reference for
-// Windows, so Send puts an invisible character, U+200B, before each "ms-resource:" there. After the
-// program's notifications were turned off or on, Windows may give Send the old answer for a while. What it
-// makes of a text in braces, {name} for example, is not tried.
+// gives [ErrNoApp] and sends nothing. The icon is the file <Name>.ico beside the part's program, in the
+// release that the running program is of. The command nameplate puts it there when nameplate.json asks for
+// it, with "picture" under "windows". Without that file the notification has the name alone, and Register
+// gives no error. A title or a text that starts with "ms-resource:" is a reference for Windows, so Send puts
+// an invisible character, U+200B, before each "ms-resource:" there. After the program's notifications were
+// turned off or on, Windows may give Send the old answer for a while. What it makes of a text in braces,
+// {name} for example, is not tried.
 //
 // Title and text may come from somebody else, so Send takes out the characters that turn the direction of
 // writing, puts U+FFFD for other control characters and for bytes that are no UTF-8, makes the title one
@@ -75,9 +78,10 @@ type message struct {
 }
 
 // Register makes p known to the system as a sender of notifications. On Windows it writes p's name into the
-// registry, for the user who runs the program; calling it again writes it anew. On Linux there is nothing to
-// make known, so it does nothing there, and nothing yet on macOS. Call it all the same, before the first
-// [Send].
+// registry, for the user who runs the program, and the path of p's picture when that file is there: the
+// package's own text says which one it is. Calling it again writes both anew, so call it each time the
+// program starts: an update can move the file. On Linux there is nothing to make known, so it does nothing
+// there, and nothing yet on macOS. Call it all the same, before the first [Send].
 //
 // It refuses a part whose identifier is not of the form com.example.program.
 func Register(ctx context.Context, p nameplate.Part) error {
@@ -87,15 +91,16 @@ func Register(ctx context.Context, p nameplate.Part) error {
 	if err := ended(ctx); err != nil {
 		return err
 	}
-	return register(p.Identifier, clean(p.Title, longestTitle, ' '))
+	return register(p, clean(p.Title, longestTitle, ' '))
 }
 
 // Send hands the system a notification of p with this title and text. The package's own text says what it
 // changes in them.
 //
-// It waits for the system's answer for as long as ctx allows, so give it one that ends. Windows may still
-// show a notification whose ctx ended while Send waited. Send refuses a part whose identifier is not of the
-// form com.example.program, and sends nothing then.
+// It waits for the system's answer for as long as ctx allows, so give it one that ends. On Linux ctx does
+// not end the dialling of the session bus, which comes before that. Windows may still show a notification
+// whose ctx ended while Send waited. Send refuses a part whose identifier is not of the form
+// com.example.program, and sends nothing then.
 func Send(ctx context.Context, p nameplate.Part, title, text string) error {
 	if err := check(p); err != nil {
 		return err

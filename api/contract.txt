@@ -36,6 +36,7 @@ notify	TestNoCharacterThatTurnsTheDirectionArrives	linux	No character that turns
 notify	TestNoTextIsAReference	windows	No title or text is taken for a reference to the program's resources, however ms-resource: is written.
 notify	TestRegisterAndSendGiveTheErrorOfAnEndedContext	all	Register and Send give the error of a context that has ended.
 notify	TestRegisterWritesTheNameAndForgetDeletesTheKey	windows	Register writes the name into the user's registry, also a second time, and Forget deletes the key.
+notify	TestRegisterWritesThePictureBesideTheProgram	windows	Register writes the path of the picture beside the program, and none when there is no such file.
 notify	TestSendCleansTitleAndText	linux	A title is one line, control characters and bytes that are no UTF-8 are replaced, and the joiners stay.
 notify	TestSendCutsATextBeforeItEscapesIt	linux	A title is cut after 150 characters and a text after 850, and no escape or character is cut in two.
 notify	TestSendEndsWithItsContext	linux	Send ends with its context, also when the bus or the service gives no answer.
@@ -48,5 +49,6 @@ notify	TestSendSaysWhenNothingShowsNotifications	linux	Without a session bus, or
 notify	TestSendSendsNothingWhenTheServiceDoesNotSayWhatItShows	linux	Send gives the error and sends nothing when the service does not say what it can show.
 notify	TestSendWithoutAKeyGivesErrNoApp	windows	Without a key that has a name Send gives ErrNoApp.
 notify	TestTheMessageHoldsTwoTextsAndNothingElse	windows	The message for Windows holds the title and the text as written, and no other element.
+notify	TestTheRegistryIsTheUsersAlone	all	Every call to the Windows registry starts from the user's own part of it.
 notify	TestWhatWindowsAnswersGivesItsError	windows	A sender that is turned off gives ErrOff, and one that has sent nothing yet is none.
 notify	TestWindowsTakesTheFirstNotificationAndTheLongest	windows	Windows takes a sender's first notification, and the longest title and text.
