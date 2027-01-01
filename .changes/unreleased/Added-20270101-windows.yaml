@@ -1,0 +1,3 @@
+kind: Added
+body: "nameplate.json takes two optional fields, windows.company and windows.copyright, for the details Windows shows about a program"
+time: 2027-01-01T01:00:00Z

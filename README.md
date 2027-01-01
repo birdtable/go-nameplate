@@ -22,7 +22,24 @@ macOS and Linux:
 - a packing command a project calls from its own build;
 - a check that reads the names, the icon and the identifier back from the packed files.
 
-Windows and sending notifications come later.
+Sending notifications comes later.
+
+## Windows
+
+Each `.exe` of a release is to show the name of its part, its version details and the drawing as its
+icon. The code that writes them into a finished `.exe` and reads them back from the zip is here; the
+packing command that calls it is not built yet. Two optional fields of the data file add who makes the
+program; one that is empty is left out:
+
+```json
+"windows": {"company": "Example Company", "copyright": "© Example Company"}
+```
+
+Other resources of a program, a manifest for example, stay as they are. A signed `.exe` is refused:
+packing changes the file, so it runs before any signing.
+
+These details sign nothing. A PC with Smart App Control can refuse an unsigned program outright; see
+[Microsoft's page on Smart App Control](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview).
 
 It is not for windows or any other user interface, installing or moving a service, terminal output,
 or updates.

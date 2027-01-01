@@ -28,6 +28,8 @@ jobs:
     uses: birdtable/ci/.github/workflows/go-lib.yml@main
     with:
       select: 'off'
+      # windows-11-arm: the arm64 program the Windows tests pack is started on its own kind of machine.
+      os-pr: '["ubuntu-latest", "windows-latest", "windows-11-arm"]'
       gragas: blocking
       extra-checks: '[{"task":"licenses", "paths":["**"]}]'
       fetch-depth: 0

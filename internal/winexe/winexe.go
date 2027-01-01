@@ -1,0 +1,260 @@
+// Package winexe gives a finished Windows program its shown name, version details and icon, and reads
+// them back. It changes the .exe itself, so a project's build stays as it is.
+package winexe
+
+import (
+	"bytes"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/tc-hib/winres"
+	"github.com/tc-hib/winres/version"
+
+	"github.com/birdtable/go-nameplate"
+)
+
+// Pictures gives the drawing as a PNG of size by size pixels.
+type Pictures func(size int) ([]byte, error)
+
+// ErrSigned is a program that carries a signature, which any change would break.
+var ErrSigned = errors.New("the program is already signed and is not changed: pack it before any signing")
+
+const (
+	language = 0x409
+	// iconName is the icon group's name in a program that has none.
+	iconName = winres.Name("APPICON")
+)
+
+// iconSizes are the sizes Windows asks an icon for. Each is drawn by the caller, so that winres never
+// resizes one.
+func iconSizes() []int { return []int{16, 24, 32, 48, 64, 256} }
+
+var versionForm = regexp.MustCompile(`^v?(\d+)\.(\d+)\.(\d+)([-+][0-9A-Za-z.+-]+)?$`)
+
+// details is what one program says about itself.
+type details struct {
+	strings map[string]string
+	numbers [4]uint16
+}
+
+func detailsOf(plate nameplate.Nameplate, part nameplate.Part, release string) (details, error) {
+	found := versionForm.FindStringSubmatch(release)
+	if found == nil {
+		return details{}, fmt.Errorf("version %q is not of the form 1.2.3 or 1.2.3-rc.1", release)
+	}
+	var numbers [4]uint16
+	for i := range 3 {
+		n, err := strconv.ParseUint(found[i+1], 10, 16)
+		if err != nil {
+			return details{}, fmt.Errorf("version %q: Windows holds no number above 65535", release)
+		}
+		numbers[i] = uint16(n)
+	}
+	text := strings.TrimPrefix(release, "v")
+	values := map[string]string{
+		version.FileDescription:  part.Title,
+		version.ProductName:      plate.Parts[0].Title,
+		version.FileVersion:      text,
+		version.ProductVersion:   text,
+		version.InternalName:     part.Name,
+		version.OriginalFilename: part.Name + ".exe",
+		version.CompanyName:      plate.Windows.Company,
+		version.LegalCopyright:   plate.Windows.Copyright,
+	}
+	for key, value := range values {
+		if value == "" {
+			delete(values, key)
+		}
+	}
+	return details{strings: values, numbers: numbers}, nil
+}
+
+// load reads the resources a program holds. The bytes are hostile: preflight bounds them first, and a
+// panic in the reader is an error.
+func load(exe []byte) (set *winres.ResourceSet, err error) {
+	if err := preflight(exe); err != nil {
+		return nil, err
+	}
+	defer recovered(&err)
+	signed, err := winres.IsSignedEXE(bytes.NewReader(exe))
+	if err != nil {
+		return nil, fmt.Errorf("not a program Windows can run: %w", err)
+	}
+	if signed {
+		return nil, ErrSigned
+	}
+	set, err = winres.LoadFromEXE(bytes.NewReader(exe))
+	if errors.Is(err, winres.ErrNoResources) {
+		return &winres.ResourceSet{}, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("its resources: %w", err)
+	}
+	return set, nil
+}
+
+func recovered(err *error) {
+	if r := recover(); r != nil {
+		*err = fmt.Errorf("the program is damaged: %v", r)
+	}
+}
+
+// entry is one resource's place in a set.
+type entry struct {
+	id   winres.Identifier
+	lang uint16
+	data []byte
+}
+
+func entries(set *winres.ResourceSet, kind winres.Identifier) []entry {
+	var all []entry
+	set.WalkType(kind, func(id winres.Identifier, lang uint16, data []byte) bool {
+		all = append(all, entry{id: id, lang: lang, data: data})
+		return true
+	})
+	return all
+}
+
+// images is the ids of the icon images a group names: a header of 6 bytes, then 14 bytes an image,
+// its id last.
+func images(group []byte) []winres.ID {
+	var ids []winres.ID
+	for at := 6; at+14 <= len(group); at += 14 {
+		ids = append(ids, winres.ID(binary.LittleEndian.Uint16(group[at+12:])))
+	}
+	return ids
+}
+
+// removeShownIcon takes away the icon Windows shows, the first group, and the images no other group
+// names. It gives the group's id, for ours to take its place.
+func removeShownIcon(set *winres.ResourceSet) (winres.Identifier, error) {
+	groups := entries(set, winres.RT_GROUP_ICON)
+	if len(groups) == 0 {
+		return iconName, nil
+	}
+	shown := groups[0].id
+	var gone, kept []winres.ID
+	for _, group := range groups {
+		if group.id != shown {
+			kept = append(kept, images(group.data)...)
+			continue
+		}
+		gone = append(gone, images(group.data)...)
+		if err := set.Set(winres.RT_GROUP_ICON, group.id, group.lang, nil); err != nil {
+			return nil, err
+		}
+	}
+	for _, image := range entries(set, winres.RT_ICON) {
+		id, ok := image.id.(winres.ID)
+		if !ok || !slices.Contains(gone, id) || slices.Contains(kept, id) {
+			continue
+		}
+		if err := set.Set(winres.RT_ICON, id, image.lang, nil); err != nil {
+			return nil, err
+		}
+	}
+	return shown, nil
+}
+
+// stamp gives the program our details and icon. Its other resources stay.
+func stamp(exe []byte, own details, icon *winres.Icon) (out []byte, err error) {
+	set, err := load(exe)
+	if err != nil {
+		return nil, err
+	}
+	defer recovered(&err)
+	for _, old := range entries(set, winres.RT_VERSION) {
+		if err := set.Set(winres.RT_VERSION, old.id, old.lang, nil); err != nil {
+			return nil, err
+		}
+	}
+	info := version.Info{FileVersion: own.numbers, ProductVersion: own.numbers}
+	for key, value := range own.strings {
+		if err := info.Set(language, key, value); err != nil {
+			return nil, fmt.Errorf("%s: %w", key, err)
+		}
+	}
+	set.SetVersionInfo(info)
+	id, err := removeShownIcon(set)
+	if err != nil {
+		return nil, err
+	}
+	if err := set.SetIcon(id, icon); err != nil {
+		return nil, err
+	}
+	var written bytes.Buffer
+	if err := set.WriteToEXE(&written, bytes.NewReader(exe)); err != nil {
+		return nil, fmt.Errorf("writing its resources: %w", err)
+	}
+	return written.Bytes(), nil
+}
+
+// shownIcon is the icon Windows shows for the program, as an .ico file.
+func shownIcon(set *winres.ResourceSet) ([]byte, error) {
+	groups := entries(set, winres.RT_GROUP_ICON)
+	if len(groups) == 0 {
+		return nil, errors.New("it has no icon")
+	}
+	icon, err := set.GetIcon(groups[0].id)
+	if err != nil {
+		return nil, fmt.Errorf("its icon: %w", err)
+	}
+	var file bytes.Buffer
+	if err := icon.SaveICO(&file); err != nil {
+		return nil, fmt.Errorf("its icon: %w", err)
+	}
+	return file.Bytes(), nil
+}
+
+// verify holds a program to the details and the icon it should carry.
+func verify(exe []byte, own details, icon *winres.Icon) (err error) {
+	set, err := load(exe)
+	if err != nil {
+		return err
+	}
+	defer recovered(&err)
+	found := entries(set, winres.RT_VERSION)
+	if len(found) != 1 {
+		return fmt.Errorf("it has %d sets of version details, not 1", len(found))
+	}
+	info, err := version.FromBytes(found[0].data)
+	if err != nil {
+		return fmt.Errorf("its version details: %w", err)
+	}
+	if info.FileVersion != own.numbers || info.ProductVersion != own.numbers {
+		return fmt.Errorf("its version numbers are %v and %v, not %v", info.FileVersion, info.ProductVersion, own.numbers)
+	}
+	table := info.Table()[language]
+	if table == nil {
+		return errors.New("its version details are not in English (United States)")
+	}
+	for _, key := range []string{
+		version.FileDescription, version.ProductName, version.FileVersion, version.ProductVersion,
+		version.InternalName, version.OriginalFilename, version.CompanyName, version.LegalCopyright,
+	} {
+		if got, want := (*table)[key], own.strings[key]; got != want {
+			return fmt.Errorf("%s is %q, not %q", key, got, want)
+		}
+	}
+	got, err := shownIcon(set)
+	if err != nil {
+		return err
+	}
+	ours := &winres.ResourceSet{}
+	if err := ours.SetIcon(iconName, icon); err != nil {
+		return err
+	}
+	want, err := shownIcon(ours)
+	if err != nil {
+		return err
+	}
+	if !bytes.Equal(got, want) {
+		return errors.New("its icon is not the drawing's")
+	}
+	return nil
+}
