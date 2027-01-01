@@ -40,7 +40,8 @@
 //
 // An ad hoc signature shows that nothing changed since it was made. It does not say who made it, and anybody
 // can change an app and sign it again this way. Renaming the app is not supported: the parts are then not
-// found.
+// found. It is not known whether macOS shows its "can run in the background" notice, nor whether Activity
+// Monitor shows the icon.
 //
 // # A Windows zip
 //

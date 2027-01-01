@@ -126,7 +126,7 @@ type message struct {
 // Call it there each time the program starts: an update can move the file. On macOS it asks the person
 // whether p may notify and waits for the answer, so call it there at a moment when a person is present, and
 // not when a service starts. Once there is an answer it gives that one and asks no more. On Linux it does
-// nothing.
+// nothing: call it all the same, and your program is right on every system.
 //
 // It refuses a part whose identifier is not of the form com.example.program.
 func Register(ctx context.Context, p nameplate.Part) error {

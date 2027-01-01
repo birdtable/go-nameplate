@@ -245,7 +245,7 @@ tasks:
     desc: print the non-test Go lines of the root package and of the module outside tools/, cmd/ and internal/ counted, and fail above the ceiling
     vars:
       # Raised in the pull request that adds the lines.
-      CEILING: 5165
+      CEILING: 5166
     cmds:
       - cmd: |
           root=$(git ls-files ':(glob)*.go' ':(exclude,glob)**/*_test.go' | xargs cat | wc -l)
