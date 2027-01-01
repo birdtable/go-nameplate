@@ -70,8 +70,10 @@ func TestCheckRefusesASignatureThatDoesNotFit(t *testing.T) {
 		{"a shorter length", put(good, directory+32, sample.CodeSize-1), want(), "covers another length"},
 		{"fewer pages", put(good, directory+28, 2), want(), "covers another length"},
 		{"no sha256 directory", put(good, directory, 0), want(), "no sha256 code directory"},
+		{"pages of no size that is known", put(good, directory+36, 0x20020063), want(), "its code directory cannot be read"},
 		{"no blob", put(good, sample.CodeSize, 0), want(), "its signature cannot be read"},
 		{"cut short", good[:len(good)-1], want(), "its signature lies outside the file"},
+		{"a processor's part that is longer than the file", put(sample.Universal(good, signed(macho.CpuAmd64)), 20, 1<<30), want(), "lies outside the file"},
 		{"one processor of two has none", sample.Universal(good, sample.Program(macho.CpuAmd64, "hello")), want(), "CpuAmd64: it has no signature"},
 	} {
 		if err := machsign.Check(c.program, c.want); err == nil || !strings.Contains(err.Error(), c.says) {

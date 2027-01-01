@@ -100,6 +100,10 @@ func TestCheckRefusesAnIconThatIsNotWhole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	oblong, err := picture(8, 16)
+	if err != nil {
+		t.Fatal(err)
+	}
 	huge := bytes.Clone(small)
 	binary.BigEndian.PutUint32(huge[16:], 100_000)
 	binary.BigEndian.PutUint32(huge[20:], 100_000)
@@ -124,6 +128,7 @@ func TestCheckRefusesAnIconThatIsNotWhole(t *testing.T) {
 		{"an element of no length", joined(append([]byte("ic10"), 0, 0, 0, 0)), "do not fill it"},
 		{"one size missing", joined(without...), "no picture of 1024 pixels"},
 		{"a picture cut short", joined(cut...), "a picture in the .icns"},
+		{"a picture that is not square", joined(append(slices.Clone(all), element("ic10", oblong))...), "is 8 by 16"},
 		{"a picture that says it is huge", joined(append(slices.Clone(all), element("ic10", huge))...), "says it is 100000 by 100000"},
 	} {
 		if err := icon.Check(c.file); err == nil || !strings.Contains(err.Error(), c.says) {
