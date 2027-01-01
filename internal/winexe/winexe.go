@@ -1,5 +1,12 @@
 // Package winexe gives a finished Windows program its shown name, version details and icon, and reads
 // them back. It changes the .exe itself, so a project's build stays as it is.
+//
+// Built on: the standard library, with debug/pe's header types, and winres, which reads and writes a
+// program's resources and tells whether it is signed.
+// Adds: bounds on what a program may name before winres reads it, the details each part gets, the
+// exchange of the icon a program shows, and the same work on each part's program in a release's zip,
+// which is read as something hostile.
+// Configured by: the caller, through Release.
 package winexe
 
 import (
