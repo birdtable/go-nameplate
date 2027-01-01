@@ -15,8 +15,8 @@
 // On Windows a sender has a key in the registry, under Software\Classes\AppUserModelId of the user who runs
 // the program, named by the part's identifier. Register writes it, Forget deletes it, and without it Send
 // gives [ErrNoApp] and sends nothing. A title or a text that starts with "ms-resource:" is a reference for
-// Windows, so Send puts an invisible character, U+200B, before each "ms-resource:" there. Right after
-// the program's notifications were turned off or on, Windows may still give Send the old answer. What it
+// Windows, so Send puts an invisible character, U+200B, before each "ms-resource:" there. After the
+// program's notifications were turned off or on, Windows may give Send the old answer for a while. What it
 // makes of a text in braces, {name} for example, is not tried.
 //
 // Title and text may come from somebody else, so Send takes out the characters that turn the direction of
