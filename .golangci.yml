@@ -271,16 +271,25 @@ linters:
         # internal/ takes what its own row says, and one with no row the standard library alone: a pull
         # request that adds a package gives it a row, and takes it out of layers-internal.
         layers-root:
-          files: ["$all", "!$test", "!**/cmd/**", "!**/internal/**"]
+          files: ["$all", "!$test", "!**/cmd/**", "!**/internal/**", "!**/notify/*.go"]
           list-mode: strict
           allow:
             - $gostd
         layers-root-tests:
-          files: ["$test", "!**/cmd/**", "!**/internal/**"]
+          files: ["$test", "!**/cmd/**", "!**/internal/**", "!**/notify/*.go"]
           list-mode: strict
           allow:
             - $gostd
             - github.com/birdtable/go-nameplate$
+        # notify is a package of its own so that the root package stays without the module it needs.
+        layers-notify:
+          files: ["**/notify/*.go"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/birdtable/go-nameplate$
+            - github.com/birdtable/go-nameplate/notify$
+            - github.com/godbus/dbus/v5$
         layers-cmd:
           files: ["**/cmd/**"]
           list-mode: strict

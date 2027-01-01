@@ -30,3 +30,16 @@ internal/machsign	TestCheckRefusesASignatureThatDoesNotFit	all	A signature that 
 internal/sign	TestALinkThatTheSignerLeftIsRefused	darwin,linux	A link that the signing program left is refused.
 internal/sums	TestWithChangesOneLineAlone	all	Only the line of the archive changes in the checksum file.
 internal/tool	TestAProgramGetsNoVariableOfThePersons	all	A program that packing runs gets no variable of the person who runs it.
+notify	TestEveryCallRefusesAnIdentifierThatParseRefuses	all	Register, Send and Forget refuse every identifier that Parse refuses.
+notify	TestNoCharacterThatTurnsTheDirectionArrives	linux	No character that turns the direction of writing reaches the service, in name, title or text.
+notify	TestRegisterAndSendGiveTheErrorOfAnEndedContext	all	Register and Send give the error of a context that has ended.
+notify	TestSendCleansTitleAndText	linux	A title is one line, control characters and bytes that are no UTF-8 are replaced, and the joiners stay.
+notify	TestSendCutsATextBeforeItEscapesIt	linux	A title is cut after 150 characters and a text after 850, and no escape or character is cut in two.
+notify	TestSendEndsWithItsContext	linux	Send ends with its context, also when the bus or the service gives no answer.
+notify	TestSendEscapesTheTextForAServiceThatReadsMarkup	linux	A text is shown as written, whether or not the service reads markup, which is asked at each Send.
+notify	TestSendGivesTheErrorOfARefusedNotification	linux	A notification that the service refuses gives the error of the service.
+notify	TestSendHandsOverEveryField	linux	Send hands over the name, the icon, the title and the text, and no hint.
+notify	TestSendReachesNoBusWithARefusedIdentifier	linux	Send with a refused identifier makes no call to the bus.
+notify	TestSendSaysThatThisSystemHasNoServiceYet	darwin,windows	On macOS and Windows Send gives ErrNoService.
+notify	TestSendSaysWhenNothingShowsNotifications	linux	Without a session bus, or without a service on it, Send gives ErrNoService.
+notify	TestSendSendsNothingWhenTheServiceDoesNotSayWhatItShows	linux	Send gives the error and sends nothing when the service does not say what it can show.
