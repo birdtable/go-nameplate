@@ -26,20 +26,21 @@ func register(identifier, name string) error {
 	return nil
 }
 
-// registered gives ErrNoApp when identifier has no key, or one without a name.
-func registered(identifier string) error {
+// registered returns the name in the key of identifier. It gives ErrNoApp when there is no key, or one
+// without a name.
+func registered(identifier string) (name string, err error) {
 	key, err := registry.OpenKey(registry.CURRENT_USER, senders+identifier, registry.QUERY_VALUE)
 	if err == nil {
-		_, _, err = key.GetStringValue(shownName)
+		name, _, err = key.GetStringValue(shownName)
 		err = errors.Join(err, key.Close())
 	}
 	switch {
 	case errors.Is(err, registry.ErrNotExist):
-		return fmt.Errorf("%w: %s has no registry key: call Register first", ErrNoApp, identifier)
+		return "", fmt.Errorf("%w: %s has no registry key: call Register first", ErrNoApp, identifier)
 	case err != nil:
-		return fmt.Errorf("notify: read the registry key of %s: %w", identifier, err)
+		return "", fmt.Errorf("notify: read the registry key of %s: %w", identifier, err)
 	}
-	return nil
+	return name, nil
 }
 
 // forget deletes the key of identifier. Windows refuses that for a key with others below it, so nobody

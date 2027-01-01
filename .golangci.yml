@@ -913,13 +913,17 @@ linters:
         text: "platform checks belong to the platform libraries"
       # arch.ports.24: Windows shows a notification through objects whose methods are called by their address.
       # go-ole makes the objects and has no call for these methods, so this one file takes syscall, for
-      # SyscallN alone. Both rows go once a maintained library that we take has the calls.
+      # SyscallN alone. The three rows go once a maintained library that we take has the calls.
       - path: ^notify/toast_windows\.go$
         linters: [depguard]
         text: "import 'syscall' is not allowed from list 'no-os-packages'"
       - path: ^notify/toast_windows\.go$
         linters: [forbidigo]
         text: "use of `syscall\\.SyscallN` forbidden"
+      # supply.scans.3: SyscallN takes the address of an object, which only unsafe gives.
+      - path: ^notify/toast_windows\.go$
+        linters: [gosec]
+        text: "G103:"
       # arch.ports.24: Windows knows a sender by a key in the registry. This one file writes, reads and deletes
       # it, for the user alone; the standard library cannot, and go-files and go-proc have no call for it.
       - path: ^notify/key_windows\.go$

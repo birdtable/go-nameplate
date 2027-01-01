@@ -245,9 +245,10 @@ characters and a text after 850. A text is shown as it is written, never as mark
   `nameplate linux` writes is called by the identifier. `Send` gives no error then. GNOME treats the
   notifications of every other program as those of one it does not know, and does not list it in its
   notification settings because of `notify`. This is read from GNOME's code, not tried.
-- On Windows it is not tried what `Send` gives once a person has turned the program's notifications off. It
-  gives `ErrOff` when Windows says that they are. Nor is it tried what Windows makes of a text in braces,
-  `{name}` for example, or how `notify` does on Windows 10 or for a user who is no administrator.
+- On Windows `Send` gives `ErrOff` once the program's notifications are turned off, but Windows may still give
+  it the old answer right after the change. This is tried with the setting in the registry, on hosted Windows,
+  not by a person in Settings. It is not tried what Windows makes of a text in braces, `{name}` for example, or
+  how `notify` does on Windows 10 or for a user who is no administrator.
 - Its icon does not show in Login Items on macOS without an Apple certificate. Its name does.
 - macOS does not open a copy that a browser downloaded without one either.
 - GNOME System Monitor shows the file's name.

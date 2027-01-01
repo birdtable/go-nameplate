@@ -106,9 +106,13 @@ func TestWhatWindowsAnswersGivesItsError(t *testing.T) {
 		{hr: 0, setting: 4},
 		{hr: 0x80070490, taken: true}, // the sender has sent nothing yet
 		{hr: 0x80070005},
+		// The upper half of a register is no part of the answer.
+		{hr: ^uintptr(0xFFFFFFFF), taken: true},
+		{hr: ^uintptr(0xFFFFFFFF) | 0x80070490, taken: true},
+		{hr: ^uintptr(0xFFFFFFFF) | 0x80040154, want: ErrNoService},
 		{hr: 0x80040154, want: ErrNoService},
 	} {
-		err := allowed(c.hr, c.setting)
+		err := allowed(c.hr, 0, c.setting)
 		if (err == nil) != c.taken {
 			t.Errorf("0x%08X, setting %d: %v, want it taken: %t", c.hr, c.setting, err, c.taken)
 		}

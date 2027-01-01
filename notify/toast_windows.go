@@ -42,6 +42,9 @@ const (
 	elementNotFound    = 0x80070490 // ERROR_NOT_FOUND
 )
 
+// answerBits are those of an answer: Windows leaves the upper half of a 64-bit register as it was.
+const answerBits = 0xFFFFFFFF
+
 // reference is how a text starts that Windows takes for the name of a text in the program's resources. It
 // then shows that one, or nothing.
 var reference = regexp.MustCompile(`(?i)ms-resource:`)
@@ -49,7 +52,7 @@ var reference = regexp.MustCompile(`(?i)ms-resource:`)
 // send hands m to Windows. The calls take no context, so they run beside it: when ctx ends first, Windows may
 // still show the notification.
 func send(ctx context.Context, m message) error {
-	if err := registered(m.identifier); err != nil {
+	if _, err := registered(m.identifier); err != nil {
 		return err
 	}
 	answer := make(chan error, 1)
@@ -81,9 +84,9 @@ func toast(m message) (err error) {
 	}
 	defer notifier.Release()
 	var setting int32
-	hr, _, _ := syscall.SyscallN(method(notifier, getSetting),
+	hr, _, last := syscall.SyscallN(method(notifier, getSetting),
 		uintptr(unsafe.Pointer(notifier)), uintptr(unsafe.Pointer(&setting)))
-	if err := allowed(hr, setting); err != nil {
+	if err := allowed(hr, uintptr(last), setting); err != nil {
 		return err
 	}
 
@@ -92,9 +95,9 @@ func toast(m message) (err error) {
 		return err
 	}
 	defer notification.Release()
-	hr, _, _ = syscall.SyscallN(method(notifier, showToast),
+	hr, _, last = syscall.SyscallN(method(notifier, showToast),
 		uintptr(unsafe.Pointer(notifier)), uintptr(unsafe.Pointer(notification)))
-	return refused("show the notification", hr)
+	return refused("show the notification", hr, uintptr(last))
 }
 
 // newNotifier returns what shows the notifications of identifier. The caller releases it.
@@ -109,9 +112,9 @@ func newNotifier(identifier string) (notifier *ole.IUnknown, err error) {
 		return nil, failed("hand over the identifier", err)
 	}
 	defer func() { err = errors.Join(err, ole.DeleteHString(id)) }()
-	hr, _, _ := syscall.SyscallN(method(&manager.IUnknown, createToastNotifierWithID),
+	hr, _, last := syscall.SyscallN(method(&manager.IUnknown, createToastNotifierWithID),
 		uintptr(unsafe.Pointer(manager)), uintptr(id), uintptr(unsafe.Pointer(&notifier)))
-	return notifier, refused("make the sender", hr)
+	return notifier, refused("make the sender", hr, uintptr(last))
 }
 
 // newNotification returns the notification that source describes. The caller releases it.
@@ -135,8 +138,8 @@ func newNotification(source string) (notification *ole.IUnknown, err error) {
 		return nil, failed("hand over the message", err)
 	}
 	defer func() { err = errors.Join(err, ole.DeleteHString(text)) }()
-	hr, _, _ := syscall.SyscallN(method(loader, loadXML), uintptr(unsafe.Pointer(loader)), uintptr(text))
-	if err := refused("read the message", hr); err != nil {
+	hr, _, last := syscall.SyscallN(method(loader, loadXML), uintptr(unsafe.Pointer(loader)), uintptr(text))
+	if err := refused("read the message", hr, uintptr(last)); err != nil {
 		return nil, err
 	}
 
@@ -145,9 +148,9 @@ func newNotification(source string) (notification *ole.IUnknown, err error) {
 		return nil, failed("find "+toastClass, err)
 	}
 	defer factory.Release()
-	hr, _, _ = syscall.SyscallN(method(&factory.IUnknown, createToastNotification),
+	hr, _, last = syscall.SyscallN(method(&factory.IUnknown, createToastNotification),
 		uintptr(unsafe.Pointer(factory)), uintptr(unsafe.Pointer(document)), uintptr(unsafe.Pointer(&notification)))
-	return notification, refused("make the notification", hr)
+	return notification, refused("make the notification", hr, uintptr(last))
 }
 
 // method returns the address of the method at this place of an object's interface.
@@ -183,11 +186,11 @@ func escape(s string) string {
 
 // allowed gives the error for Windows' answer to whether this sender may notify. Windows does not know a
 // sender before its first message: that is no refusal.
-func allowed(hr uintptr, setting int32) error {
-	if uint32(hr) == elementNotFound {
+func allowed(hr, last uintptr, setting int32) error {
+	if hr&answerBits == elementNotFound {
 		return nil
 	}
-	if err := refused("ask whether the program may notify", hr); err != nil {
+	if err := refused("ask whether the program may notify", hr, last); err != nil {
 		return err
 	}
 	switch setting {
@@ -199,12 +202,13 @@ func allowed(hr uintptr, setting int32) error {
 	return fmt.Errorf("notify: Windows lets this program send nothing: its setting is %d", setting)
 }
 
-// refused is the error for what a method of Windows answered, and nil for 0.
-func refused(doing string, hr uintptr) error {
-	if uint32(hr) == 0 {
+// refused is the error for what a method of Windows answered, and nil for 0. The last error of its thread is
+// no answer: it only says more about one.
+func refused(doing string, hr, last uintptr) error {
+	if hr&answerBits == 0 {
 		return nil
 	}
-	return failed(doing, ole.NewError(hr))
+	return failed(doing, fmt.Errorf("%w, last error %d", ole.NewError(hr&answerBits), last))
 }
 
 // failed is the error for a call of Windows that gave one.
@@ -216,9 +220,9 @@ func failed(doing string, err error) error {
 }
 
 // code is the number Windows gave with err, and 0 without an error.
-func code(err error) uint32 {
+func code(err error) uintptr {
 	if answer, ok := errors.AsType[*ole.OleError](err); ok {
-		return uint32(answer.Code())
+		return answer.Code() & answerBits
 	}
 	return 0
 }
