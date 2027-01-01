@@ -1,3 +1,0 @@
-kind: Added
-body: "The package notify sends a notification under a part's name and icon, with Register, Send and Forget. This version sends on Linux, to the desktop's own service, and on Windows, where Register writes the program's name into the user's registry; on macOS Send gives ErrNoService."
-time: 2027-01-01T02:40:00Z
