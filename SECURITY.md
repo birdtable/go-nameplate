@@ -22,8 +22,7 @@ if you'd like.
 
 ## Supported versions
 
-There is no release yet. From the first one, go-nameplate is at v0, and fixes go into the latest
-minor version only.
+go-nameplate is at v0, and fixes go into the latest minor version only.
 
 ## What is not a vulnerability
 

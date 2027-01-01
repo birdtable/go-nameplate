@@ -31,7 +31,7 @@ jobs:
       # windows-11-arm: the arm64 program the Windows tests pack is started on its own kind of machine.
       os-pr: '["ubuntu-latest", "windows-latest", "windows-11-arm"]'
       gragas: blocking
-      extra-checks: '[{"task":"licenses", "paths":["**"]}, {"task":"ci-pack", "timeout":10, "systems":["ubuntu-latest", "macos-latest"], "paths":["**"]}, {"task":"ci-linux", "timeout":10, "paths":["**"]}, {"task":"ci-windows", "timeout":10, "paths":["**"]}]'
+      extra-checks: '[{"task":"licenses", "paths":["**"]}, {"task":"size", "paths":["**"]}, {"task":"ci-pack", "timeout":10, "systems":["ubuntu-latest", "macos-latest"], "paths":["**"]}, {"task":"ci-linux", "timeout":10, "paths":["**"]}, {"task":"ci-windows", "timeout":10, "paths":["**"]}]'
       fetch-depth: 0
       cache: 'off'
       draft: full

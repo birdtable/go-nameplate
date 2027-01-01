@@ -11,6 +11,14 @@
 // screen, whether macOS shows its "can run in the background" notice, or
 // whether Activity Monitor shows the icon. Renaming the app is not supported.
 //
+// On Windows, the command nameplate puts each program's name, version details and
+// icon into a release's zip, before any signing. A PC with Smart App Control can
+// refuse an unsigned program outright.
+//
 // It takes the Go standard library alone, so that a program which imports it
 // gets no other module with it.
+//
+// Built on: the Go standard library. Adds: one description of a program's names,
+// drawing and identifiers, and finding the parts of a release in a plain folder
+// and in a macOS app. Configured by: the calling project, through nameplate.json.
 package nameplate
