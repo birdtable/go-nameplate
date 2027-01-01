@@ -127,6 +127,14 @@ func open(src io.ReaderAt, size int64, plate nameplate.Nameplate) (*zip.Reader, 
 	if len(archive.File) > maxEntries {
 		return nil, nil, fmt.Errorf("the archive has more than %d entries", maxEntries)
 	}
+	// Entries may point at the same bytes, and each would be copied out in full.
+	var held uint64
+	for _, file := range archive.File {
+		if file.CompressedSize64 > uint64(size)-held {
+			return nil, nil, errors.New("the archive's entries take more bytes than the archive has")
+		}
+		held += file.CompressedSize64
+	}
 	if err := entriesStayInside(archive.File); err != nil {
 		return nil, nil, err
 	}

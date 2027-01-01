@@ -14,19 +14,19 @@ import (
 	"github.com/tc-hib/winres/version"
 )
 
-// headers are the places in a 64-bit program that the cases change.
-type headers struct{ coff, optional, sections int }
+// places are those in a 64-bit program that the cases change.
+type places struct{ coff, optional, sections int }
 
-func headersOf(exe []byte) headers {
+func placesOf(exe []byte) places {
 	coff := int(binary.LittleEndian.Uint32(exe[0x3c:])) + 4
 	optional := coff + 20
-	return headers{coff: coff, optional: optional, sections: optional + int(binary.LittleEndian.Uint16(exe[coff+16:]))}
+	return places{coff: coff, optional: optional, sections: optional + int(binary.LittleEndian.Uint16(exe[coff+16:]))}
 }
 
 func put32(exe []byte, at int, value uint32) { binary.LittleEndian.PutUint32(exe[at:], value) }
 
 // fifteen drops the last data directory, which is empty, and moves the section table up by its 8 bytes.
-func fifteen(exe []byte, h headers) {
+func fifteen(exe []byte, h places) {
 	count := int(binary.LittleEndian.Uint16(exe[h.coff+2:]))
 	copy(exe[h.sections-8:], exe[h.sections:h.sections+40*count])
 	binary.LittleEndian.PutUint16(exe[h.coff+16:], uint16(h.sections-h.optional-8))
@@ -44,36 +44,69 @@ func TestLoadRefusesHeadersThatDoNotHoldUp(t *testing.T) {
 	const resource = 112 + 2*8
 	for _, c := range []struct {
 		says   string
-		change func(exe []byte, h headers)
+		change func(exe []byte, h places)
 	}{
+		{"does not start as one", func(exe []byte, _ places) { exe[0] = 'X' }},
+		{"no PE signature", func(exe []byte, h places) { exe[h.coff-4] = 'X' }},
+		{"file header is cut short", func(exe []byte, _ places) { put32(exe, 0x3c, uint32(len(exe)-8)); copy(exe[len(exe)-8:], "PE\x00\x00") }},
+		{"no optional header of one", func(exe []byte, h places) { exe[h.optional] = 0 }},
+		{"optional header is cut short", func(exe []byte, _ places) {
+			tail := exe[len(exe)-26:]
+			clear(tail)
+			copy(tail, "PE\x00\x00")
+			binary.LittleEndian.PutUint16(tail[24:], 0x20b)
+			put32(exe, 0x3c, uint32(len(exe)-26))
+		}},
+		{"section table is cut short", func(exe []byte, h places) {
+			binary.LittleEndian.PutUint16(exe[h.coff+2:], 0xffff)
+			binary.LittleEndian.PutUint16(exe[h.coff+16:], 0xffff)
+		}},
 		{"it names 15 data directories", fifteen},
-		{"file alignment is 2147483648", func(exe []byte, h headers) { put32(exe, h.optional+36, 1<<31) }},
-		{"file alignment is 3000", func(exe []byte, h headers) { put32(exe, h.optional+36, 3000) }},
-		{"file alignment is 256", func(exe []byte, h headers) { put32(exe, h.optional+36, 256) }},
-		{"section alignment 256 is below", func(exe []byte, h headers) { put32(exe, h.optional+32, 256) }},
-		{"ends behind the file's end", func(exe []byte, h headers) { put32(exe, h.sections+16, 1<<30) }},
-		{"ends behind the file's end", func(exe []byte, h headers) {
+		{"file alignment is 2147483648", func(exe []byte, h places) { put32(exe, h.optional+36, 1<<31) }},
+		{"file alignment is 3000", func(exe []byte, h places) { put32(exe, h.optional+36, 3000) }},
+		{"file alignment is 256", func(exe []byte, h places) { put32(exe, h.optional+36, 256) }},
+		{"section alignment 256 is below", func(exe []byte, h places) { put32(exe, h.optional+32, 256) }},
+		{"ends behind the file's end", func(exe []byte, h places) { put32(exe, h.sections+16, 1<<30) }},
+		{"ends behind the file's end", func(exe []byte, h places) {
 			put32(exe, h.sections+16, 0)
 			put32(exe, h.sections+20, 0xF0000000)
 		}},
-		{"no section with data", func(exe []byte, h headers) { binary.LittleEndian.PutUint16(exe[h.coff+2:], 0) }},
-		{"a size and no address", func(exe []byte, h headers) { put32(exe, h.optional+resource+4, 16) }},
-		{"its resources are in no section", func(exe []byte, h headers) {
+		{"no section with data", func(exe []byte, h places) { binary.LittleEndian.PutUint16(exe[h.coff+2:], 0) }},
+		{"a size and no address", func(exe []byte, h places) { put32(exe, h.optional+resource+4, 16) }},
+		{"its resources are in no section", func(exe []byte, h places) {
 			put32(exe, h.optional+resource, 0x7fff0000)
 			put32(exe, h.optional+resource+4, 16)
 		}},
 	} {
 		exe := bytes.Clone(built)
-		c.change(exe, headersOf(exe))
+		c.change(exe, placesOf(exe))
 		if _, err := load(exe); err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("load = %v, want an error that says %q", err, c.says)
 		}
 	}
-	// An object file of no optional header: the machine, then nothing.
-	object := make([]byte, 128)
-	binary.LittleEndian.PutUint16(object, 0x8664)
-	if _, err := load(object); err == nil || !strings.Contains(err.Error(), "no optional header") {
-		t.Errorf("load of an object file = %v, want an error that says it has no optional header", err)
+}
+
+// What it costs when this fails: a program of a megabyte, with many symbols of one long name or many
+// sections of the same relocations, makes the check take gigabytes. Each table lies behind the file's end
+// here, so that reading it fails.
+func TestLoadReadsNoSymbolsAndNoRelocations(t *testing.T) {
+	t.Parallel()
+	built := build(t, "amd64", "")
+	for name, change := range map[string]func(exe []byte, h places){
+		"symbols": func(exe []byte, h places) {
+			put32(exe, h.coff+8, 0xF0000000)
+			put32(exe, h.coff+12, 1)
+		},
+		"relocations": func(exe []byte, h places) {
+			put32(exe, h.sections+24, 0xF0000000)
+			binary.LittleEndian.PutUint16(exe[h.sections+32:], 1)
+		},
+	} {
+		exe := bytes.Clone(built)
+		change(exe, placesOf(exe))
+		if _, err := load(exe); err != nil {
+			t.Errorf("load of a program whose %s lie behind its end: %v", name, err)
+		}
 	}
 }
 
@@ -289,5 +322,37 @@ func TestPackZipRefusesAFolderInAProgramsPlace(t *testing.T) {
 	err := PackZip(io.Discard, bytes.NewReader(archive), int64(len(archive)), onePart())
 	if err == nil || !strings.Contains(err.Error(), `"demo.exe/" is not a regular file`) {
 		t.Errorf("PackZip = %v, want a refusal of the folder", err)
+	}
+}
+
+// What it costs when this fails: the check passes a program that shows another icon to a Windows in
+// another language.
+func TestCheckZipRefusesAnIconInASecondLanguage(t *testing.T) {
+	t.Parallel()
+	for says, change := range map[string]func(*winres.ResourceSet){
+		"its icon is there in more than one language": func(set *winres.ResourceSet) {
+			put(t, set, winres.RT_GROUP_ICON, iconName, 0x407, set.Get(winres.RT_GROUP_ICON, iconName, 0))
+		},
+		"an image of its icon is there in more than one language": func(set *winres.ResourceSet) {
+			id := images(set.Get(winres.RT_GROUP_ICON, iconName, 0))[0]
+			put(t, set, winres.RT_ICON, id, 0x407, set.Get(winres.RT_ICON, id, 0))
+		},
+	} {
+		if err := check(changed(t, change), onePart()); err == nil || !strings.Contains(err.Error(), says) {
+			t.Errorf("CheckZip = %v, want an error that says %q", err, says)
+		}
+	}
+}
+
+// What it costs when this fails: entries that share their bytes make packing a small archive fill a disk.
+func TestPackZipRefusesEntriesThatTakeMoreThanTheArchiveHas(t *testing.T) {
+	t.Parallel()
+	archive := zipOf(t, file{name: "demo.exe", data: []byte("x")})
+	// The compressed size stands 20 bytes into an entry of the list at the archive's end.
+	at := bytes.Index(archive, []byte("PK\x01\x02"))
+	put32(archive, at+20, uint32(len(archive)+1))
+	err := PackZip(io.Discard, bytes.NewReader(archive), int64(len(archive)), onePart())
+	if err == nil || !strings.Contains(err.Error(), "more bytes than the archive has") {
+		t.Errorf("PackZip = %v, want the bound on the entries' bytes", err)
 	}
 }

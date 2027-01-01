@@ -24,18 +24,14 @@ const (
 // take memory or time out of proportion, before they see them.
 func preflight(exe []byte) (err error) {
 	defer recovered(&err)
-	file, err := pe.NewFile(bytes.NewReader(exe))
-	if err != nil {
-		return fmt.Errorf("not a program Windows can run: %w", err)
-	}
-	dirs, err := dataDirectories(file)
+	h, err := readHeaders(exe)
 	if err != nil {
 		return err
 	}
-	if err := sectionsInFile(file, uint64(len(exe))); err != nil {
+	if err := sectionsInFile(h.sections, uint64(len(exe))); err != nil {
 		return err
 	}
-	resources := dirs[pe.IMAGE_DIRECTORY_ENTRY_RESOURCE]
+	resources := h.dirs[pe.IMAGE_DIRECTORY_ENTRY_RESOURCE]
 	if resources.VirtualAddress == 0 {
 		// The reader takes a directory with a size and no address for one at address 0.
 		if resources.Size != 0 {
@@ -43,26 +39,75 @@ func preflight(exe []byte) (err error) {
 		}
 		return nil
 	}
-	for _, s := range file.Sections {
+	for _, s := range h.sections {
 		if s.VirtualAddress == resources.VirtualAddress {
-			tree := resourceTree{data: exe[s.Offset : uint64(s.Offset)+uint64(s.Size)]}
+			tree := resourceTree{data: exe[s.PointerToRawData : uint64(s.PointerToRawData)+uint64(s.SizeOfRawData)]}
 			return tree.walk(0, 0)
 		}
 	}
 	return errors.New("the program is damaged: its resources are in no section")
 }
 
-// dataDirectories is the program's directories, once its header's numbers are ones the writer can take.
-func dataDirectories(file *pe.File) ([]pe.DataDirectory, error) {
-	var dirs []pe.DataDirectory
-	var count, fileAlignment, sectionAlignment uint32
-	switch h := file.OptionalHeader.(type) {
-	case *pe.OptionalHeader32:
-		dirs, count, fileAlignment, sectionAlignment = h.DataDirectory[:], h.NumberOfRvaAndSizes, h.FileAlignment, h.SectionAlignment
-	case *pe.OptionalHeader64:
-		dirs, count, fileAlignment, sectionAlignment = h.DataDirectory[:], h.NumberOfRvaAndSizes, h.FileAlignment, h.SectionAlignment
+// headers are what preflight needs of a program, and no more.
+type headers struct {
+	dirs     []pe.DataDirectory
+	sections []pe.SectionHeader32
+}
+
+// readHeaders reads the file header, the optional header and the section headers. It does not use
+// pe.NewFile, which also copies every symbol's name and every section's relocations before anything
+// can be bounded: a file of a megabyte can name gigabytes of both.
+func readHeaders(exe []byte) (headers, error) {
+	var none headers
+	if len(exe) < 64 || string(exe[:2]) != "MZ" {
+		return none, errors.New("not a program Windows can run: it does not start as one")
+	}
+	at := uint64(binary.LittleEndian.Uint32(exe[0x3c:]))
+	if at+4 > uint64(len(exe)) || string(exe[at:at+4]) != "PE\x00\x00" {
+		return none, errors.New("not a program Windows can run: it has no PE signature")
+	}
+	r := bytes.NewReader(exe[at+4:])
+	var file pe.FileHeader
+	if err := binary.Read(r, binary.LittleEndian, &file); err != nil {
+		return none, fmt.Errorf("the program is damaged: its file header is cut short: %w", err)
+	}
+	optional := at + 4 + uint64(binary.Size(file))
+	dirs, err := dataDirectories(exe[optional:])
+	if err != nil {
+		return none, err
+	}
+	table := min(optional+uint64(file.SizeOfOptionalHeader), uint64(len(exe)))
+	sections := make([]pe.SectionHeader32, file.NumberOfSections)
+	if err := binary.Read(bytes.NewReader(exe[table:]), binary.LittleEndian, sections); err != nil {
+		return none, fmt.Errorf("the program is damaged: its section table is cut short: %w", err)
+	}
+	return headers{dirs: dirs, sections: sections}, nil
+}
+
+// dataDirectories is the program's directories, once its optional header's numbers are ones the writer
+// can take.
+func dataDirectories(optional []byte) ([]pe.DataDirectory, error) {
+	var magic uint16
+	if len(optional) >= 2 {
+		magic = binary.LittleEndian.Uint16(optional)
+	}
+	var h32 pe.OptionalHeader32
+	var h64 pe.OptionalHeader64
+	var header any
+	switch magic {
+	case 0x10b:
+		header = &h32
+	case 0x20b:
+		header = &h64
 	default:
-		return nil, errors.New("not a program Windows can run: it has no optional header")
+		return nil, errors.New("not a program Windows can run: it has no optional header of one")
+	}
+	if err := binary.Read(bytes.NewReader(optional), binary.LittleEndian, header); err != nil {
+		return nil, fmt.Errorf("the program is damaged: its optional header is cut short: %w", err)
+	}
+	dirs, count, fileAlignment, sectionAlignment := h64.DataDirectory[:], h64.NumberOfRvaAndSizes, h64.FileAlignment, h64.SectionAlignment
+	if magic == 0x10b {
+		dirs, count, fileAlignment, sectionAlignment = h32.DataDirectory[:], h32.NumberOfRvaAndSizes, h32.FileAlignment, h32.SectionAlignment
 	}
 	if count != directories {
 		return nil, fmt.Errorf("the program is damaged: it names %d data directories, not %d", count, directories)
@@ -79,13 +124,14 @@ func dataDirectories(file *pe.File) ([]pe.DataDirectory, error) {
 
 // sectionsInFile holds every section's place to the file: the writer fills any gap up to it with zeros.
 // A section with no data has a place too, and a program with no data at all has its first one at 4 GiB.
-func sectionsInFile(file *pe.File, size uint64) error {
+func sectionsInFile(sections []pe.SectionHeader32, size uint64) error {
 	var withData bool
-	for _, s := range file.Sections {
-		if uint64(s.Offset)+uint64(s.Size) > size {
-			return fmt.Errorf("the program is damaged: section %s ends behind the file's end", s.Name)
+	for _, s := range sections {
+		if uint64(s.PointerToRawData)+uint64(s.SizeOfRawData) > size {
+			name := bytes.TrimRight(s.Name[:], "\x00")
+			return fmt.Errorf("the program is damaged: section %q ends behind the file's end", name)
 		}
-		withData = withData || s.Size != 0 && s.Characteristics&pe.IMAGE_SCN_CNT_UNINITIALIZED_DATA == 0
+		withData = withData || s.SizeOfRawData != 0 && s.Characteristics&pe.IMAGE_SCN_CNT_UNINITIALIZED_DATA == 0
 	}
 	if !withData {
 		return errors.New("the program is damaged: it has no section with data")

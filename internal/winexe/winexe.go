@@ -220,6 +220,21 @@ func shownIcon(set *winres.ResourceSet) ([]byte, error) {
 	if n := int(binary.LittleEndian.Uint16(group[4:])); n != len(iconSizes()) {
 		return nil, fmt.Errorf("its icon has %d images, not %d", n, len(iconSizes()))
 	}
+	// A Windows in another language shows that language's icon, which is not compared here.
+	if len(groups) > 1 && groups[1].id == groups[0].id {
+		return nil, errors.New("its icon is there in more than one language")
+	}
+	named := map[winres.Identifier]bool{}
+	for _, id := range images(group) {
+		named[id] = true
+	}
+	seen := map[winres.Identifier]bool{}
+	for _, image := range entries(set, winres.RT_ICON) {
+		if named[image.id] && seen[image.id] {
+			return nil, errors.New("an image of its icon is there in more than one language")
+		}
+		seen[image.id] = true
+	}
 	icon, err := set.GetIconTranslation(groups[0].id, groups[0].lang)
 	if err != nil {
 		return nil, fmt.Errorf("its icon: %w", err)
