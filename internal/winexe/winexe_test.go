@@ -296,11 +296,14 @@ func TestPackZipAndCheckZipRefuseWhatTheyCannotTrust(t *testing.T) {
 	}{
 		{"has no demo.exe", []file{{name: "other.exe", data: exe}}},
 		{"demo.exe twice", []file{demo, {name: "bin/demo.exe", data: exe}}},
-		{"twice", []file{demo, {name: "DEMO.exe", data: exe}}},
+		{"one name on some systems", []file{demo, {name: "DEMO.exe", data: exe}}},
 		{"leave its folder", []file{demo, {name: "../x", data: exe}}},
 		{"leave its folder", []file{demo, {name: "/x", data: exe}}},
 		{"leave its folder", []file{demo, {name: `a\..\x`, data: exe}}},
 		{"leave its folder", []file{demo, {name: "c:x", data: exe}}},
+		{"keeps it for a device", []file{demo, {name: "CON", data: exe}}},
+		{"8.3 short name", []file{demo, {name: "DEMO~1", data: exe}}},
+		{"which is no folder", []file{demo, {name: "a", data: exe}, {name: "a/b", data: exe}}},
 		{"not a regular file", []file{{name: "demo.exe", data: []byte("x"), mode: fs.ModeSymlink | 0o777}}},
 		{"not a program", []file{{name: "demo.exe", data: []byte("text")}}},
 	} {

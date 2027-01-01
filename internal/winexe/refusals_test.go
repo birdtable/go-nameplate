@@ -257,7 +257,7 @@ func TestOpenRefusesEntriesThatLandElsewhere(t *testing.T) {
 		files []file
 	}{
 		// Neither is a part's program, so only the entries' own check can see it.
-		{`has "a" twice`, []file{demo, {name: "A"}, {name: "a"}}},
+		{`"A" and "a" are one name`, []file{demo, {name: "A"}, {name: "a"}}},
 		{"ends in a dot or a space", []file{demo, {name: "demo.exe."}}},
 		{"ends in a dot or a space", []file{demo, {name: "a /x"}}},
 		{"not a regular file or a folder", []file{demo, {name: "link", mode: fs.ModeSymlink | 0o777}}},

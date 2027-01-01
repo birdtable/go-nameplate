@@ -1,0 +1,7 @@
+kind: Fixed
+body: |-
+    `nameplate pack` and `nameplate check` refuse a Windows zip with file names that Windows can't keep, as
+    they do in a macOS or Linux archive: a device name such as `CON`, a short name such as `DEMO~1`, and a
+    file that lies below another file. A zip that v0.2.0 packed with such a name is refused now. So are
+    the other names those archives refuse, such as one with `?` or `*` in it.
+time: 2027-01-01T04:00:00+01:00

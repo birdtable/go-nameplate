@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"math"
 	"path"
 	"strings"
 
 	"github.com/birdtable/go-nameplate"
+	"github.com/birdtable/go-nameplate/internal/archive"
 )
 
 // The bounds on an archive: it is read as something hostile.
@@ -164,10 +164,10 @@ func open(src io.ReaderAt, size int64, plate nameplate.Nameplate) (*zip.Reader, 
 func entriesFit(files []*zip.File, left int64) error {
 	for _, file := range files {
 		n := file.CompressedSize64
-		if n > math.MaxInt64 || int64(n) > left {
+		if n > uint64(left) { //nolint:gosec // left is never negative
 			return errors.New("the archive's entries take more bytes than the archive has")
 		}
-		left -= int64(n)
+		left -= int64(n) //nolint:gosec // no more than left
 	}
 	return nil
 }
@@ -175,27 +175,26 @@ func entriesFit(files []*zip.File, left int64) error {
 // entriesStayInside refuses an entry that would not land, as it is named, in the folder it is unpacked
 // into.
 func entriesStayInside(files []*zip.File) error {
-	seen := map[string]bool{}
-	for _, file := range files {
-		// Windows compares names without case, and takes a backslash as a separator.
+	names := make([]archive.Entry, len(files))
+	for i, file := range files {
+		// Windows takes a backslash as a separator.
 		name := strings.TrimSuffix(file.Name, "/")
 		if !fs.ValidPath(name) || strings.ContainsAny(name, `\:`) {
 			return fmt.Errorf("the archive's entry %q would leave its folder", file.Name)
 		}
-		// Windows drops a final dot or space, so that demo.exe. lands on demo.exe.
-		for element := range strings.SplitSeq(name, "/") {
-			if strings.HasSuffix(element, ".") || strings.HasSuffix(element, " ") {
-				return fmt.Errorf("the archive's entry %q has a name that ends in a dot or a space", file.Name)
-			}
-		}
 		// A later entry can be written through a link.
-		if mode := file.Mode(); !mode.IsRegular() && !mode.IsDir() {
+		mode := file.Mode()
+		if !mode.IsRegular() && !mode.IsDir() {
 			return fmt.Errorf("the archive's %q is not a regular file or a folder", file.Name)
 		}
-		if seen[strings.ToLower(name)] {
-			return fmt.Errorf("the archive has %q twice", file.Name)
+		names[i] = archive.Entry{Name: name, Kind: archive.File}
+		if mode.IsDir() {
+			names[i].Kind = archive.Folder
 		}
-		seen[strings.ToLower(name)] = true
+	}
+	// The names Windows can't keep are refused as in every other archive.
+	if err := archive.CheckNames(names); err != nil {
+		return fmt.Errorf("the zip's names: %w", err)
 	}
 	return nil
 }

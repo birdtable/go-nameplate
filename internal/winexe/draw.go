@@ -9,7 +9,7 @@ import (
 	"github.com/tc-hib/winres"
 )
 
-// drawIcon asks for the drawing at every size. Each size is checked before it is decoded.
+// drawIcon asks for the drawing at every size.
 func drawIcon(pictures Pictures) (*winres.Icon, error) {
 	var drawn []image.Image
 	for _, size := range iconSizes() {
@@ -31,16 +31,12 @@ func drawSize(pictures Pictures, size int) (image.Image, error) {
 	if err != nil {
 		return nil, err
 	}
-	config, err := png.DecodeConfig(bytes.NewReader(data))
-	if err != nil {
-		return nil, fmt.Errorf("it is no PNG: %w", err)
-	}
-	if config.Width != size || config.Height != size {
-		return nil, fmt.Errorf("it is %dx%d", config.Width, config.Height)
-	}
 	picture, err := png.Decode(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("it is no PNG: %w", err)
+	}
+	if bounds := picture.Bounds(); bounds.Dx() != size || bounds.Dy() != size {
+		return nil, fmt.Errorf("it is %dx%d", bounds.Dx(), bounds.Dy())
 	}
 	return picture, nil
 }
