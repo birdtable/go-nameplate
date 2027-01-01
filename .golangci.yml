@@ -276,13 +276,31 @@ linters:
           allow:
             - $gostd
         layers-internal:
-          files: ["**/internal/**", "!$test"]
+          files: ["**/internal/**", "!$test", "!**/internal/winexe/**"]
           list-mode: strict
           allow:
             - $gostd
             - github.com/birdtable/go-nameplate$
+        # internal/winexe alone takes winres, which writes a Windows program's resources.
+        layers-winexe:
+          files: ["**/internal/winexe/**", "!$test"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/birdtable/go-nameplate$
+            - github.com/tc-hib/winres$
+            - github.com/tc-hib/winres/version$
+        layers-winexe-tests:
+          files: ["**/internal/winexe/*_test.go"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/birdtable/go-nameplate$
+            - github.com/birdtable/go-nameplate/internal/
+            - github.com/tc-hib/winres$
+            - github.com/tc-hib/winres/version$
         layers-root-tests:
-          files: ["$test"]
+          files: ["$test", "!**/internal/winexe/**"]
           list-mode: strict
           allow:
             - $gostd
@@ -293,10 +311,11 @@ linters:
         # owner is rendered from the project's shared registry, never written here.
         # slot shared-imports begin
         # cli.process.1: this repo is a library that starts no program, so no file imports os/exec,
-        # tests included. The preset bans the
+        # tests included. Two test files of internal/winexe are the exception: one builds
+        # the Windows program that is packed, the other starts it. The preset bans the
         # calls and spares tests.
         owner-exec:
-          files: ["$all"]
+          files: ["$all", "!**/internal/winexe/winexe_test.go", "!**/internal/winexe/winexe_windows_test.go"]
           deny:
             - pkg: os/exec
               desc: "cli.process.1: start programs through the runner"
@@ -763,4 +782,12 @@ linters:
       - path: (^|/)example_test\.go$
         linters: [forbidigo]
         text: "cli\\.errors\\.3:"
+      # supply.scans.3: these tests run go build and the program it built, both named by the test.
+      - path: ^internal/winexe/winexe(_windows)?_test\.go$
+        linters: [gosec]
+        text: "G204:"
+      # arch.ports.1: the program started on a hosted Windows is the one for that runner's processor.
+      - path: ^internal/winexe/winexe_windows_test\.go$
+        linters: [forbidigo]
+        text: "platform checks belong to the platform libraries"
 # slot overrides end

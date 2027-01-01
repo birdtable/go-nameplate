@@ -214,7 +214,8 @@ func TestCheckZipHoldsTheWholeVersionResource(t *testing.T) {
 func TestOpenRefusesEntriesThatLandElsewhere(t *testing.T) {
 	t.Parallel()
 	demo := file{name: "demo.exe", data: []byte("x")}
-	many := []file{demo}
+	many := make([]file, 1, maxEntries+1)
+	many[0] = demo
 	for i := range maxEntries {
 		many = append(many, file{name: fmt.Sprintf("f%d", i)})
 	}

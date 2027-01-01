@@ -153,8 +153,8 @@ func (t *resourceTree) target(target uint32, depth int) error {
 	return t.count(uint64(binary.LittleEndian.Uint32(t.data[target+4:])))
 }
 
-func (t *resourceTree) count(bytes uint64) error {
-	t.bytes += bytes
+func (t *resourceTree) count(n uint64) error {
+	t.bytes += n
 	if t.bytes > maxResourceBytes {
 		return fmt.Errorf("the program's resources are larger than %d bytes", maxResourceBytes)
 	}
