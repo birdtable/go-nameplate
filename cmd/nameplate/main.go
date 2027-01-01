@@ -36,6 +36,7 @@ type command struct {
 func commands() []command {
 	return []command{
 		{name: "check", does: "hold nameplate.json and its drawing to what a release needs", run: check},
+		{name: "linux", does: "write what a Linux package holds, or check an unpacked one", run: linuxPackage},
 	}
 }
 

@@ -1,0 +1,10 @@
+# What the task ci-linux packs: the README's example, with the fields nfpm needs around it.
+name: demo
+arch: amd64
+version: 1.0.0
+maintainer: Demo <demo@example.com>
+description: A sample release of three programs
+contents:
+  - src: ./dist/linux/usr/share/
+    dst: /usr/share/
+    type: tree

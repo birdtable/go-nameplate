@@ -288,6 +288,7 @@ linters:
             - $gostd
             - github.com/birdtable/go-nameplate$
             - github.com/birdtable/go-nameplate/internal/draw$
+            - github.com/birdtable/go-nameplate/internal/linux$
             - github.com/birdtable/go-files/confine$
             - github.com/birdtable/go-proc/proc$
         layers-internal:
