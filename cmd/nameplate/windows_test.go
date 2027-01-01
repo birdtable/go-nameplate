@@ -21,12 +21,13 @@ func zipped(t *testing.T) built {
 	t.Helper()
 	var file bytes.Buffer
 	archive := zip.NewWriter(&file)
-	for name, body := range map[string][]byte{"demo.exe": sample.Windows("main"), "demo-engine.exe": sample.Windows("engine")} {
+	// In this order every time: the same input is the same bytes.
+	for _, name := range []string{"demo.exe", "demo-engine.exe"} {
 		w, err := archive.Create(name)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := w.Write(body); err != nil {
+		if _, err := w.Write(sample.Windows(name)); err != nil {
 			t.Fatal(err)
 		}
 	}
