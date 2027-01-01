@@ -54,6 +54,8 @@ var (
 	typedName  = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]*$`)
 	identifier = regexp.MustCompile(`^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$`)
 	category   = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
+	// reserved is a name Windows keeps for a device, with any ending.
+	reserved = regexp.MustCompile(`(?i)^(con|prn|aux|nul|conin\$|conout\$|com[1-9]|lpt[1-9]) *(\.|$)`)
 )
 
 // Parse reads the content of a nameplate.json.
@@ -98,7 +100,7 @@ func (n Nameplate) check() error {
 			seen[strings.ToLower(key)] = true
 		}
 	}
-	if n.Drawing == "." || !fs.ValidPath(n.Drawing) || strings.Contains(n.Drawing, `\`) {
+	if n.Drawing == "." || !fs.ValidPath(n.Drawing) || strings.ContainsAny(n.Drawing, `\:`) {
 		return fmt.Errorf("drawing: %q is not a relative path with forward slashes inside the folder", n.Drawing)
 	}
 	if err := n.Windows.check(); err != nil {
@@ -134,8 +136,8 @@ func (w Windows) check() error {
 // check refuses a part whose names could not be a file's: each becomes one
 // element of a path.
 func (p Part) check() error {
-	if !typedName.MatchString(p.Name) {
-		return fmt.Errorf("name %q is not a name to type: letters, digits, '.', '_' and '-', not first '.' or '-'", p.Name)
+	if !typedName.MatchString(p.Name) || !typeable(p.Name) {
+		return fmt.Errorf("name %q is not a name to type: letters, digits, '.', '_' and '-', not first '.' or '-', not last '.' or \".exe\", and not a name Windows reserves", p.Name)
 	}
 	if !fileName(p.Title) {
 		return fmt.Errorf("title %q cannot be a file's name", p.Title)
@@ -143,8 +145,15 @@ func (p Part) check() error {
 	return nil
 }
 
+// typeable refuses what typedName lets through and a system reads as another
+// name: Windows drops a final ".", and a final ".exe" is no part of the name.
+func typeable(s string) bool {
+	return len(s) <= maxTitle && !strings.HasSuffix(s, ".") &&
+		!strings.HasSuffix(strings.ToLower(s), exeSuffix) && !reserved.MatchString(s)
+}
+
 func fileName(s string) bool {
 	return s != "" && len(s) <= maxTitle && utf8.ValidString(s) &&
 		strings.TrimSpace(s) == s && !strings.HasPrefix(s, ".") && !strings.HasSuffix(s, ".") &&
-		!strings.ContainsAny(s, `/\:*?"<>|`) && !strings.ContainsFunc(s, unicode.IsControl)
+		!strings.ContainsAny(s, `/\:*?"<>|`) && !strings.ContainsFunc(s, unicode.IsControl) && !reserved.MatchString(s)
 }
