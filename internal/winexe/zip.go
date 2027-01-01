@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"math"
 	"path"
 	"strings"
 
@@ -127,13 +128,8 @@ func open(src io.ReaderAt, size int64, plate nameplate.Nameplate) (*zip.Reader, 
 	if len(archive.File) > maxEntries {
 		return nil, nil, fmt.Errorf("the archive has more than %d entries", maxEntries)
 	}
-	// Entries may point at the same bytes, and each would be copied out in full.
-	var held uint64
-	for _, file := range archive.File {
-		if file.CompressedSize64 > uint64(size)-held {
-			return nil, nil, errors.New("the archive's entries take more bytes than the archive has")
-		}
-		held += file.CompressedSize64
+	if err := entriesFit(archive.File, size); err != nil {
+		return nil, nil, err
 	}
 	if err := entriesStayInside(archive.File); err != nil {
 		return nil, nil, err
@@ -161,6 +157,19 @@ func open(src io.ReaderAt, size int64, plate nameplate.Nameplate) (*zip.Reader, 
 		}
 	}
 	return archive, parts, nil
+}
+
+// entriesFit refuses entries that take more bytes than the archive has: they may point at the same ones,
+// and each would be copied out in full.
+func entriesFit(files []*zip.File, left int64) error {
+	for _, file := range files {
+		n := file.CompressedSize64
+		if n > math.MaxInt64 || int64(n) > left {
+			return errors.New("the archive's entries take more bytes than the archive has")
+		}
+		left -= int64(n)
+	}
+	return nil
 }
 
 // entriesStayInside refuses an entry that would not land, as it is named, in the folder it is unpacked

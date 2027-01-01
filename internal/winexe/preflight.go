@@ -16,8 +16,9 @@ const (
 	maxResourceBytes = 64 << 20
 	directories      = 16
 	// The file alignments the PE format allows.
-	minAlignment = 512
-	maxAlignment = 64 << 10
+	minAlignment    = 512
+	maxAlignment    = 64 << 10
+	fileHeaderBytes = 20
 )
 
 // preflight refuses a file whose headers or resource tree would make the reader or the writer of them
@@ -71,7 +72,7 @@ func readHeaders(exe []byte) (headers, error) {
 	if err := binary.Read(r, binary.LittleEndian, &file); err != nil {
 		return none, fmt.Errorf("the program is damaged: its file header is cut short: %w", err)
 	}
-	optional := at + 4 + uint64(binary.Size(file))
+	optional := at + 4 + fileHeaderBytes
 	dirs, err := dataDirectories(exe[optional:])
 	if err != nil {
 		return none, err
