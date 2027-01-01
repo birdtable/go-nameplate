@@ -16,8 +16,8 @@ const (
 	goodDrawing = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8 8"><path d="M1 1h6v6h-6z"/></svg>`
 )
 
-// write makes a project's folder with that data file and drawing, and returns the data file's path.
-func write(t *testing.T, data, drawing string) string {
+// writeProject makes a project's folder with that data file and drawing, and returns the data file's path.
+func writeProject(t *testing.T, data, drawing string) string {
 	t.Helper()
 	folder := t.TempDir()
 	if err := os.Mkdir(filepath.Join(folder, "art"), 0o755); err != nil {
@@ -43,7 +43,7 @@ func call(t *testing.T, args ...string) (code int, out, errOut string) {
 // asked for.
 func TestTheExitCodeTellsAWrongCallFromARedCheck(t *testing.T) {
 	t.Parallel()
-	good := write(t, goodData, goodDrawing)
+	good := writeProject(t, goodData, goodDrawing)
 	for _, c := range []struct {
 		name        string
 		args        []string
@@ -55,7 +55,10 @@ func TestTheExitCodeTellsAWrongCallFromARedCheck(t *testing.T) {
 		{"help", []string{"help"}, exitGood, "usage: nameplate <command>", ""},
 		{"a command's help", []string{"check", "-h"}, exitGood, "-data", ""},
 		{"a flag that is not there", []string{"check", "--date", good}, exitUsage, "", "-date"},
-		{"a file where none is taken", []string{"check", "--data", good, "x.tar.gz"}, exitUsage, "", "no files yet"},
+		{"an archive without its version", []string{"check", "--data", good, "x.tar.gz"}, exitUsage, "", "go together"},
+		{"a version without an archive", []string{"check", "--data", good, "--version", "v1.2.3"}, exitUsage, "", "go together"},
+		{"checksums without an archive", []string{"check", "--data", good, "--checksums", "x"}, exitUsage, "", "--checksums is for archives"},
+		{"pack without an archive", []string{"pack", "--data", good}, exitUsage, "", "it takes one tar.gz"},
 		{"a good project", []string{"check", "--data", good}, exitGood, "good: ", ""},
 		{"no data file", []string{"check", "--data", good + "x"}, exitRed, "", "nameplate.jsonx"},
 	} {
@@ -78,7 +81,7 @@ func TestCheckIsRedForAProjectThatCannotBePacked(t *testing.T) {
 		{"a drawing past the cap", goodData, goodDrawing + strings.Repeat(" ", mostDrawing), "read the drawing"},
 		{"a data file past the cap", goodData + strings.Repeat(" ", mostData), goodDrawing, dataName},
 	} {
-		code, out, errOut := call(t, "check", "--data", write(t, c.data, c.drawing))
+		code, out, errOut := call(t, "check", "--data", writeProject(t, c.data, c.drawing))
 		if code != exitRed || out != "" || !strings.Contains(errOut, c.want) {
 			t.Errorf("%s: exit %d, stdout %q, stderr %q", c.name, code, out, errOut)
 		}
@@ -88,7 +91,7 @@ func TestCheckIsRedForAProjectThatCannotBePacked(t *testing.T) {
 // With --resvg, check draws, and a resvg that is not there is red.
 func TestCheckDrawsWithTheResvgItIsGiven(t *testing.T) {
 	t.Parallel()
-	good := write(t, goodData, goodDrawing)
+	good := writeProject(t, goodData, goodDrawing)
 	code, _, errOut := call(t, "check", "--data", good, "--resvg", filepath.Join(filepath.Dir(good), "resvg"))
 	if code != exitRed || !strings.Contains(errOut, "draw at 16 pixels") {
 		t.Errorf("exit %d, stderr %q", code, errOut)
@@ -103,7 +106,7 @@ func (brokenWriter) Write([]byte) (int, error) { return 0, errors.New("the pipe 
 // An answer that could not be written is not a good end.
 func TestAnAnswerThatIsNotWrittenIsRed(t *testing.T) {
 	t.Parallel()
-	good := write(t, goodData, goodDrawing)
+	good := writeProject(t, goodData, goodDrawing)
 	for _, args := range [][]string{{"help"}, {"check", "-h"}, {"check", "--data", good}} {
 		if code := run(t.Context(), args, brokenWriter{}, &bytes.Buffer{}); code != exitRed {
 			t.Errorf("%q: exit %d", args, code)

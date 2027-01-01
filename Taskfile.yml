@@ -55,13 +55,72 @@ tasks:
       - cmd: CGO_ENABLED=1 {{.TOOL}}/hatch.mod hatch tests --timeout 9m --red-when failed,none-ran,any-skipped --green-word passed --red-word failed -count=1 -race -shuffle=on -timeout 8m ./...
         timeout: 10m
 
-  ci-draw:
-    desc: the pinned resvg draws the sample project's drawing, at its least and its largest size
+  ci-pack:
+    desc: pack a sample release of three programs twice, compare the bytes, check them, and run them on a Mac
+    vars:
+      # A folder that is there already stops the task: it starts from nothing.
+      AT: .tools/ci-pack
+      DATA: cmd/nameplate/testdata/nameplate.json
+      PROGRAMS: demo demo-engine demo-store
     cmds:
-      - cmd: '{{.TOOL}}/hatch.mod hatch tools fetch --platform {{OS}}/{{ARCH}} resvg'
+      - cmd: '{{.TOOL}}/hatch.mod hatch tools fetch --platform {{OS}}/{{ARCH}} resvg rcodesign'
         timeout: 10m
-      - cmd: go run ./cmd/nameplate check --data cmd/nameplate/testdata/nameplate.json --resvg .tools/bin/resvg
+      - cmd: mkdir {{.AT}} {{.AT}}/first {{.AT}}/second && go build -trimpath -o {{.AT}}/nameplate ./cmd/nameplate
         timeout: 5m
+      # What a build tool leaves: an archive for each processor, and a checksum file.
+      - for: [amd64, arm64]
+        cmd: |
+          set -e
+          mkdir {{.AT}}/{{.ITEM}}
+          for program in {{.PROGRAMS}}; do
+            CGO_ENABLED=0 GOOS=darwin GOARCH={{.ITEM}} go build -trimpath -o {{.AT}}/{{.ITEM}}/$program ./cmd/nameplate/testdata/program
+          done
+          cp README.md {{.AT}}/{{.ITEM}}/
+          COPYFILE_DISABLE=1 tar --format=ustar -czf {{.AT}}/first/demo_{{.ITEM}}.tar.gz -C {{.AT}}/{{.ITEM}} README.md {{.PROGRAMS}}
+        timeout: 5m
+      - cmd: cd {{.AT}}/first && shasum -a 256 demo_amd64.tar.gz demo_arm64.tar.gz > checksums.txt && cp demo_amd64.tar.gz demo_arm64.tar.gz checksums.txt ../second/
+      - for: { matrix: { WHERE: [first, second], CPU: [amd64, arm64] } }
+        cmd: >-
+          {{.AT}}/nameplate pack --data {{.DATA}} --version v1.2.3 --checksums {{.AT}}/{{.ITEM.WHERE}}/checksums.txt
+          --resvg .tools/bin/resvg --rcodesign .tools/bin/rcodesign {{.AT}}/{{.ITEM.WHERE}}/demo_{{.ITEM.CPU}}.tar.gz
+        timeout: 5m
+      - for: [demo_amd64.tar.gz, demo_arm64.tar.gz, checksums.txt]
+        cmd: cmp {{.AT}}/first/{{.ITEM}} {{.AT}}/second/{{.ITEM}}
+      - cmd: cd {{.AT}}/first && shasum -a 256 -c checksums.txt && cat checksums.txt
+      - cmd: >-
+          {{.AT}}/nameplate check --data {{.DATA}} --version v1.2.3 --checksums {{.AT}}/first/checksums.txt
+          --resvg .tools/bin/resvg {{.AT}}/first/demo_amd64.tar.gz {{.AT}}/first/demo_arm64.tar.gz
+        timeout: 5m
+      # Another tool unpacks it, and every typed name is there.
+      - for: [amd64, arm64]
+        cmd: |
+          set -e
+          mkdir {{.AT}}/first/{{.ITEM}}
+          tar -xzf {{.AT}}/first/demo_{{.ITEM}}.tar.gz -C {{.AT}}/first/{{.ITEM}}
+          cmp README.md {{.AT}}/first/{{.ITEM}}/README.md
+          for program in {{.PROGRAMS}}; do
+            test -L {{.AT}}/first/{{.ITEM}}/$program
+            test -x {{.AT}}/first/{{.ITEM}}/$program
+          done
+      # Apple's own look at each app, which no other system has.
+      - for: { matrix: { CPU: [amd64, arm64], APP: [Demo.app, Demo.app/Contents/Helpers/Demo Engine.app, Demo.app/Contents/Helpers/Demo Store.app] } }
+        cmd: |
+          set -e
+          codesign --verify --deep --strict --verbose=2 "{{.AT}}/first/{{.ITEM.CPU}}/demo-app/{{.ITEM.APP}}"
+          plutil -lint "{{.AT}}/first/{{.ITEM.CPU}}/demo-app/{{.ITEM.APP}}/Contents/Info.plist"
+        platforms: [darwin]
+        timeout: 2m
+      # Each program starts by its link and by its real file, and finds the other two from there.
+      - for:
+          - demo
+          - demo-engine
+          - demo-store
+          - demo-app/Demo.app/Contents/MacOS/Demo
+          - demo-app/Demo.app/Contents/Helpers/Demo Engine.app/Contents/MacOS/Demo Engine
+          - demo-app/Demo.app/Contents/Helpers/Demo Store.app/Contents/MacOS/Demo Store
+        cmd: '"{{.AT}}/first/arm64/{{.ITEM}}" {{.DATA}}'
+        platforms: [darwin/arm64]
+        timeout: 1m
 
   ci-linux:
     desc: a deb and an rpm of the sample project, built with the pinned nfpm, unpacked and checked (Linux)

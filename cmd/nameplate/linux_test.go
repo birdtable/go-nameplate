@@ -13,7 +13,7 @@ import (
 // resvg by the task ci-linux.
 func TestLinuxRefusesACallAndWritesNothing(t *testing.T) {
 	t.Parallel()
-	good := write(t, goodData, goodDrawing)
+	good := writeProject(t, goodData, goodDrawing)
 	folder := filepath.Dir(good)
 	tree, resvg := filepath.Join(folder, "tree"), filepath.Join(folder, "resvg")
 	for _, c := range []struct {
