@@ -3,4 +3,5 @@ Copyright 2027 The go-nameplate Authors
 
 This product is licensed under the Apache License, Version 2.0 (LICENSE).
 
-The library uses no module outside the Go standard library.
+The library uses no module outside the Go standard library. The command nameplate uses those that go.mod
+lists.

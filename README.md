@@ -9,8 +9,9 @@ A Go library that shows a program as itself on every system: its names, its icon
 sends.
 
 **Status: not released.** The package reads the description of a program (`Parse`) and finds the parts
-of a release while it runs (`Part`). The packing command and the check are not built yet. Every exported
-name is experimental in v0.1.0.
+of a release while it runs (`Part`). The command `nameplate` has its frame and one command, `check`,
+which reads the description and the drawing. Packing is not built yet, and `check` reads no packed file
+yet. Every exported name is experimental in v0.1.0.
 
 ## What the first version is for
 
@@ -26,6 +27,17 @@ Windows and sending notifications come later.
 
 It is not for windows or any other user interface, installing or moving a service, terminal output,
 or updates.
+
+## Checking a description and its drawing
+
+    go run github.com/birdtable/go-nameplate/cmd/nameplate check --data nameplate.json --resvg <path of resvg>
+
+It is red, with exit code 1, for a description that `Parse` refuses, and for a drawing that would come out
+otherwise on another machine: one that is not square, that has a `<text>`, or that takes in a picture.
+Turn text into paths first. With `--resvg` it also draws the drawing, at 16 and at 1024 pixels.
+
+`nameplate` fetches no program. A project pins [resvg](https://github.com/linebender/resvg) by its sha256
+and gives the path; this repository tries 0.51.0.
 
 ## What the first version cannot do
 
