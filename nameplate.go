@@ -44,6 +44,9 @@ type Windows struct {
 	Company string `json:"company"`
 	// Copyright is the copyright line.
 	Copyright string `json:"copyright"`
+	// Picture asks for the drawing as a file beside each program of a Windows zip, <Name>.ico. The
+	// package notify shows it in a notification.
+	Picture bool `json:"picture"`
 }
 
 // maxTitle is the longest Title in bytes: with ".app" behind it, it is still a

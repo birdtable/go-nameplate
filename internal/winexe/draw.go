@@ -9,21 +9,47 @@ import (
 	"github.com/tc-hib/winres"
 )
 
-// drawIcon asks for the drawing at every size.
-func drawIcon(pictures Pictures) (*winres.Icon, error) {
-	var drawn []image.Image
+// drawAll asks for the drawing at every size. It gives the icon of the programs, and the picture to lie
+// beside them as an .ico file, which is nil unless the data file asks for it.
+func drawAll(release Release) (*winres.Icon, []byte, error) {
+	var drawn, kept []image.Image
 	for _, size := range iconSizes() {
-		picture, err := drawSize(pictures, size)
+		one, err := drawSize(release.Pictures, size)
 		if err != nil {
-			return nil, fmt.Errorf("picture of %d pixels: %w", size, err)
+			return nil, nil, fmt.Errorf("picture of %d pixels: %w", size, err)
 		}
-		drawn = append(drawn, picture)
+		drawn, kept = append(drawn, one), append(kept, withAlpha(one))
 	}
 	icon, err := winres.NewIconFromImages(drawn)
 	if err != nil {
-		return nil, fmt.Errorf("the icon: %w", err)
+		return nil, nil, fmt.Errorf("the icon: %w", err)
 	}
-	return icon, nil
+	if !release.Plate.Windows.Picture {
+		return icon, nil, nil
+	}
+	beside, err := winres.NewIconFromImages(kept)
+	if err != nil {
+		return nil, nil, fmt.Errorf("the picture: %w", err)
+	}
+	picture, err := icoOf(beside)
+	return icon, picture, err
+}
+
+// alphaImage is an image that is written with its alpha channel. Go leaves the channel out when no pixel is
+// transparent, and Windows then shows no icon with a notification. A program's own icon stays as Go writes
+// it, so that CheckZip still takes the releases that are out.
+type alphaImage struct{ *image.NRGBA }
+
+// Opaque is what Go's encoder asks.
+func (alphaImage) Opaque() bool { return false }
+
+func withAlpha(from image.Image) alphaImage {
+	to := image.NewNRGBA(from.Bounds())
+	for i := range len(to.Pix) / 4 {
+		x, y := to.Rect.Min.X+i%to.Rect.Dx(), to.Rect.Min.Y+i/to.Rect.Dx()
+		to.Set(x, y, from.At(x, y))
+	}
+	return alphaImage{to}
 }
 
 func drawSize(pictures Pictures, size int) (image.Image, error) {
