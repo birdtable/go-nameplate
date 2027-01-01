@@ -1,3 +1,0 @@
-kind: Added
-body: "The command `nameplate linux`: it writes the desktop entries and icons that a deb or an rpm holds, and checks an unpacked one."
-time: 2027-01-01T00:10:00Z
