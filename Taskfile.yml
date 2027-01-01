@@ -62,8 +62,6 @@ tasks:
       AT: .tools/ci-pack
       DATA: cmd/nameplate/testdata/nameplate.json
       PROGRAMS: demo demo-engine demo-store
-      APP: demo-app/Demo.app/Contents
-      HELPERS: demo-app/Demo.app/Contents/Helpers
     cmds:
       - cmd: '{{.TOOL}}/hatch.mod hatch tools fetch --platform {{OS}}/{{ARCH}} resvg rcodesign'
         timeout: 10m
@@ -117,9 +115,9 @@ tasks:
           - demo
           - demo-engine
           - demo-store
-          - '{{.APP}}/MacOS/Demo'
-          - '{{.HELPERS}}/Demo Engine.app/Contents/MacOS/Demo Engine'
-          - '{{.HELPERS}}/Demo Store.app/Contents/MacOS/Demo Store'
+          - demo-app/Demo.app/Contents/MacOS/Demo
+          - demo-app/Demo.app/Contents/Helpers/Demo Engine.app/Contents/MacOS/Demo Engine
+          - demo-app/Demo.app/Contents/Helpers/Demo Store.app/Contents/MacOS/Demo Store
         cmd: '"{{.AT}}/first/arm64/{{.ITEM}}" {{.DATA}}'
         platforms: [darwin/arm64]
         timeout: 1m
