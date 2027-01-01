@@ -1,0 +1,9 @@
+{
+  "parts": [
+    {"name": "demo", "title": "Demo", "identifier": "example.demo"},
+    {"name": "demo-engine", "title": "Demo Engine", "identifier": "example.demo.engine"},
+    {"name": "demo-store", "title": "Demo Store", "identifier": "example.demo.store"}
+  ],
+  "drawing": "demo.svg",
+  "linux": {"comment": "A sample release of three programs", "categories": ["Utility"]}
+}

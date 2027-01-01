@@ -3,6 +3,7 @@ Copyright 2027 The go-nameplate Authors
 
 This product is licensed under the Apache License, Version 2.0 (LICENSE).
 
-The root package uses no module outside the Go standard library. The code that writes into a Windows
-program (internal/winexe) uses github.com/tc-hib/winres (0BSD), and through it github.com/nfnt/resize
-(ISC) and golang.org/x/image (BSD-3-Clause).
+The root package uses no module outside the Go standard library. The command nameplate uses those that
+go.mod lists. The code that writes into a Windows program (internal/winexe) uses
+github.com/tc-hib/winres (0BSD), and through it github.com/nfnt/resize (ISC) and golang.org/x/image
+(BSD-3-Clause).
