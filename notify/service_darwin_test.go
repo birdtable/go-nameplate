@@ -3,6 +3,8 @@ package notify
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 
 	nameplate "github.com/birdtable/go-nameplate"
@@ -26,23 +28,69 @@ func TestOutsideItsAppEveryCallGivesErrNoApp(t *testing.T) {
 }
 
 // What it costs when this fails: a program asks or sends under another part's name, or macOS ends it.
-func TestOnlyTheRunningPartInItsAppIsTaken(t *testing.T) {
+func TestOnlyTheRunningPartIsTaken(t *testing.T) {
 	t.Parallel()
 	const want = "com.example.demo"
-	for name, c := range map[string]struct {
-		path, own string
-		good      bool
-	}{
-		"the part in its app":         {"/Applications/Demo.app", want, true},
-		"inside another app":          {"/Applications/Main.app/Contents/Helpers/Demo.app", want, true},
-		"started by its typed name":   {"/usr/local/bin", "", false},
-		"a name of its own, no app":   {"/usr/local/bin", want, false},
-		"an app without a name":       {"/Applications/Demo.app", "", false},
-		"another part of the release": {"/Applications/Main.app", "com.example.main", false},
+	if err := runs(want, want); err != nil {
+		t.Errorf("the running part: %v", err)
+	}
+	for name, own := range map[string]string{
+		"another part of the release": "com.example.demo.engine",
+		"an app without a name":       "",
 	} {
-		err := runs(c.path, c.own, want)
-		if c.good && err != nil || !c.good && !errors.Is(err, ErrNoApp) {
-			t.Errorf("%s: %v, want it taken: %t", name, err, c.good)
+		if err := runs(own, want); !errors.Is(err, ErrNoApp) {
+			t.Errorf("%s: %v, want ErrNoApp", name, err)
+		}
+	}
+}
+
+// What it costs when this fails: whoever sets the environment of a program has it put another app on the
+// system's list, or ask in that one's name.
+func TestAnAppThatDoesNotHoldTheProgramIsNotTaken(t *testing.T) {
+	t.Parallel()
+	folder := t.TempDir()
+	for _, app := range []string{"Demo.app", "Other.app"} {
+		if err := os.MkdirAll(filepath.Join(folder, app, "Contents", "MacOS"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(folder, link); err != nil {
+		t.Fatal(err)
+	}
+	program := filepath.Join(folder, "Demo.app", "Contents", "MacOS", "Demo")
+	for name, c := range map[string]struct {
+		app, program string
+		good         bool
+	}{
+		"in its app":                {filepath.Join(folder, "Demo.app"), program, true},
+		"its app was moved away":    {"/gone/Demo.app", "/gone/Demo.app/Contents/MacOS/Demo", true},
+		"its app through a link":    {filepath.Join(link, "Demo.app"), program, true},
+		"another app":               {filepath.Join(folder, "Other.app"), program, false},
+		"an app that is not there":  {filepath.Join(folder, "None.app"), program, false},
+		"a program outside any app": {folder, filepath.Join(folder, "demo"), false},
+		"a folder that is no app":   {"/opt/demo", "/opt/demo/Contents/MacOS/Demo", false},
+	} {
+		if got := holds(c.app, c.program); got != c.good {
+			t.Errorf("%s: taken is %t, want %t", name, got, c.good)
+		}
+	}
+}
+
+// What it costs when this fails: the program reaches the notification center all the same, and macOS refuses
+// it for as long as it runs, with nothing that says why.
+func TestAnAppThatMacOSDoesNotListGivesAnError(t *testing.T) {
+	t.Parallel()
+	err := inPool(func() error {
+		none := str("file://" + t.TempDir() + "/None.app")
+		return list(objc.ID(objc.GetClass("NSURL")).Send(objc.RegisterName("URLWithString:"), none))
+	})
+	if err == nil {
+		t.Error("an app that is not there is taken on the list")
+	}
+	for _, known := range []error{ErrNotAsked, ErrOff, ErrNoApp, ErrNoService} {
+		if errors.Is(err, known) {
+			t.Errorf("%v, want an error of its own", err)
 		}
 	}
 }

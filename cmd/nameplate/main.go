@@ -1,5 +1,7 @@
 // Command nameplate puts a project's names and its icon into the files of a release, and checks them.
 //
+//	go run github.com/birdtable/go-nameplate/cmd/nameplate <command> <flags>
+//
 // A project calls it at two points of its own build: nameplate linux before the build tool makes its Linux
 // packages, and nameplate pack after it has written the macOS archives and Windows zips. It fetches no
 // program. The project pins [resvg] and [rcodesign] by their sha256 and gives the paths; this repository

@@ -39,17 +39,11 @@ func notifyAs(plate nameplate.Nameplate, name string) error {
 	if err := errors.Join(err, want("Send before the question", send(part), notify.ErrNotAsked)); err != nil {
 		return err
 	}
-	// Right after the program came to this Mac the question can be refused though nobody was asked.
-	end := time.Now().Add(3 * time.Minute)
-	again := time.NewTicker(10 * time.Second)
-	defer again.Stop()
-	for err = register(part); errors.Is(err, notify.ErrNotAsked) && time.Now().Before(end); err = register(part) {
-		<-again.C
-	}
-	if !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, notify.ErrOff) {
-		return fmt.Errorf("the question was not taken: %w", err)
-	}
-	return want("Send while the question is open", send(part), notify.ErrOff)
+	// macOS takes the question at once, also right after the app came to this Mac, and waits for the answer.
+	return errors.Join(
+		want("Register", register(part), context.DeadlineExceeded),
+		want("Send while the question is open", send(part), notify.ErrOff),
+		want("Register while the question is open", register(part), notify.ErrOff))
 }
 
 func register(part nameplate.Part) error {

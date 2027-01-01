@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -12,8 +14,11 @@ import (
 	"github.com/ebitengine/purego/objc"
 )
 
-// framework is the system's own library for notifications.
-const framework = "/System/Library/Frameworks/UserNotifications.framework/UserNotifications"
+// The system's own libraries: for notifications, and for the list of apps that macOS knows.
+const (
+	framework    = "/System/Library/Frameworks/UserNotifications.framework/UserNotifications"
+	coreServices = "/System/Library/Frameworks/CoreServices.framework/CoreServices"
+)
 
 // What macOS calls its answers: UNAuthorizationStatus, UNAuthorizationOptions and UNErrorCode.
 const (
@@ -108,18 +113,48 @@ func refusal(a answer, status int) error {
 }
 
 // inApp runs do with the notification center of the running program, when that is the part with this
-// identifier and lies in its app. Everywhere else macOS ends a process that asks for the center.
+// identifier and lies in its app. Everywhere else macOS ends a process that asks for the center. It is the
+// one way to the center, so that none goes past these checks.
 func inApp(identifier string, do func(center objc.ID) error) error {
+	executable, err := os.Executable()
+	if err != nil {
+		return fmt.Errorf("notify: %w", err)
+	}
 	return inPool(func() error {
 		bundle := objc.ID(objc.GetClass("NSBundle")).Send(objc.RegisterName("mainBundle"))
 		path := goString(bundle.Send(objc.RegisterName("bundlePath")))
 		own := goString(bundle.Send(objc.RegisterName("bundleIdentifier")))
-		if err := runs(path, own, identifier); err != nil {
+		if !holds(path, executable) {
+			return fmt.Errorf("%w: it runs outside its app", ErrNoApp)
+		}
+		if err := runs(own, identifier); err != nil {
+			return err
+		}
+		if err := list(bundle.Send(objc.RegisterName("bundleURL"))); err != nil {
 			return err
 		}
 		center := objc.ID(objc.GetClass("UNUserNotificationCenter"))
 		return do(center.Send(objc.RegisterName("currentNotificationCenter")))
 	})
+}
+
+// list puts the app at url on the list of apps that macOS knows, and leaves one that is there as it is. A
+// process that reaches the notification center before its app is on that list is refused until it ends.
+func list(url objc.ID) error {
+	library, err := purego.Dlopen(coreServices, purego.RTLD_NOW|purego.RTLD_GLOBAL)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrNoService, err)
+	}
+	symbol, err := purego.Dlsym(library, "LSRegisterURL")
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrNoService, err)
+	}
+	var register func(url objc.ID, update bool) int32
+	purego.RegisterFunc(&register, symbol)
+	if status := register(url, false); status != 0 {
+		return fmt.Errorf("notify: macOS does not take the app on its list: LSRegisterURL gives %d", status)
+	}
+	return nil
 }
 
 // inPool loads the framework and runs do with a pool, which takes back what Objective-C hands out. A pool
@@ -135,14 +170,29 @@ func inPool(do func() error) error {
 	return do()
 }
 
-// runs says whether a program whose bundle is at path, with the identifier own, is the part with the
-// identifier want in its app.
-func runs(path, own, want string) error {
-	if own == "" || !strings.HasSuffix(path, ".app") {
-		return fmt.Errorf("%w: it runs outside its app", ErrNoApp)
+// holds says whether app is an app and the program executable lies in it. macOS alone does not say so: a
+// variable of the environment, CFProcessPath, makes it name any other app as the running one.
+func holds(app, executable string) bool {
+	if !strings.HasSuffix(app, ".app") {
+		return false
 	}
+	programs, folder := filepath.Join(app, "Contents", "MacOS"), filepath.Dir(executable)
+	if programs == folder {
+		return true
+	}
+	// The same folder by another path, through a link.
+	a, err := os.Stat(programs)
+	if err != nil {
+		return false
+	}
+	b, err := os.Stat(folder)
+	return err == nil && os.SameFile(a, b)
+}
+
+// runs says whether a program in an app with the identifier own is the part with the identifier want.
+func runs(own, want string) error {
 	if own != want {
-		return fmt.Errorf("%w: the running part is %s, not %s", ErrNoApp, own, want)
+		return fmt.Errorf("%w: the running part is %q, not %q", ErrNoApp, own, want)
 	}
 	return nil
 }
