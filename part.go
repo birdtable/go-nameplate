@@ -81,7 +81,8 @@ func (p Part) Beside(path string) (string, error) {
 // release, which puts its plain program where this one has a link.
 //
 // No such file or link is an error that matches [fs.ErrNotExist]. So is an app
-// that does not lie in a folder <name>-app.
+// that does not lie in a folder whose name ends in "-app"; which name stands
+// before that is not checked.
 func (p Part) Typed(path string) (string, error) {
 	real, err := p.resolve(path)
 	if err != nil {
