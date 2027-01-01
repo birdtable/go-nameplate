@@ -289,6 +289,7 @@ linters:
             - $gostd
             - github.com/birdtable/go-nameplate$
             - github.com/birdtable/go-nameplate/notify$
+            - github.com/go-ole/go-ole$
             - github.com/godbus/dbus/v5$
         layers-cmd:
           files: ["**/cmd/**"]
@@ -533,6 +534,14 @@ linters:
         - pattern: ^unix\.Exec$
           pkg: ^golang\.org/x/sys/unix$
           msg: "cli.process.1: start programs through the runner"
+        # arch.ports.24: the two files of notify that may import a system package (the overrides at the end
+        # of this file) take one thing of it: SyscallN of syscall, and the registry of the user alone.
+        - pattern: ^syscall\..+$
+          pkg: ^syscall$
+          msg: "register: of syscall, notify/toast_windows.go takes SyscallN alone"
+        - pattern: ^registry\.(CLASSES_ROOT|LOCAL_MACHINE|USERS|CURRENT_CONFIG|PERFORMANCE_DATA|Key|OpenRemoteKey)$
+          pkg: ^golang\.org/x/sys/windows/registry$
+          msg: "register: of the registry, notify/key_windows.go takes CURRENT_USER alone"
         # slot forbid-extra end
         # per-project (cli.errors.2, cli.look.4, cli.look.5, cli.output.5): the
         # shared UI module's literals and constructors, for example
@@ -902,4 +911,22 @@ linters:
       - path: ^internal/winexe/winexe_windows_test\.go$
         linters: [forbidigo]
         text: "platform checks belong to the platform libraries"
+      # arch.ports.24: Windows shows a notification through objects whose methods are called by their address.
+      # go-ole makes the objects and has no call for these methods, so this one file takes syscall, for
+      # SyscallN alone. The three rows go once a maintained library that we take has the calls.
+      - path: ^notify/toast_windows\.go$
+        linters: [depguard]
+        text: "import 'syscall' is not allowed from list 'no-os-packages'"
+      - path: ^notify/toast_windows\.go$
+        linters: [forbidigo]
+        text: "use of `syscall\\.SyscallN` forbidden"
+      # supply.scans.3: SyscallN takes the address of an object, which only unsafe gives.
+      - path: ^notify/toast_windows\.go$
+        linters: [gosec]
+        text: "G103:"
+      # arch.ports.24: Windows knows a sender by a key in the registry. This one file writes, reads and deletes
+      # it, for the user alone; the standard library cannot, and go-files and go-proc have no call for it.
+      - path: ^notify/key_windows\.go$
+        linters: [depguard]
+        text: "import 'golang\\.org/x/sys/windows/registry' is not allowed from list '(no-os-packages|os-host|layers-notify)'"
 # slot overrides end

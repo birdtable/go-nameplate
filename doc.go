@@ -5,7 +5,7 @@
 // it. A [Part] finds the other parts of a release while a program runs.
 //
 // The package notify beside this one sends a notification under a part's name
-// and icon, in this version on Linux alone.
+// and icon, in this version on Linux and Windows.
 //
 // What it cannot do: its icon does not show in Login Items on macOS without an
 // Apple certificate, though its name does; macOS does not open a copy that a
