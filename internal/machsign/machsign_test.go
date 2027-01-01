@@ -29,6 +29,15 @@ func put(program []byte, at int, value uint32) []byte {
 	return changed
 }
 
+// little is put for the numbers of a program's own head, which have their lowest byte first.
+func little(program []byte, at int, values ...uint32) []byte {
+	changed := bytes.Clone(program)
+	for i, value := range values {
+		binary.LittleEndian.PutUint32(changed[at+4*i:], value)
+	}
+	return changed
+}
+
 // A signature that fits is good, for one processor and for each of two.
 func TestCheckTakesASignatureThatFits(t *testing.T) {
 	t.Parallel()
@@ -54,6 +63,10 @@ func TestCheckRefusesASignatureThatDoesNotFit(t *testing.T) {
 	library := bytes.Clone(good)
 	binary.LittleEndian.PutUint32(library[12:], uint32(macho.TypeDylib))
 	const directory = sample.CodeSize + 20
+	two := sample.Universal(good, signed(macho.CpuAmd64))
+	// A second load command, LC_SYMTAB, with symbols and names far outside the file. Who reads it fails on
+	// it, and who doesn't comes as far as the digests of the pages.
+	symbols := little(little(good, 16, 2, 16+24), 32+16, 0x2, 24, 1<<30, 1<<20, 1<<30, 1<<20)
 	for _, c := range []struct {
 		name    string
 		program []byte
@@ -61,6 +74,18 @@ func TestCheckRefusesASignatureThatDoesNotFit(t *testing.T) {
 		says    string
 	}{
 		{"no program", []byte("#!/bin/sh\n"), want(), "no macOS program"},
+		{"a file that begins like no program", bytes.Repeat([]byte("text"), 20), want(), "does not begin like one"},
+		{"a program with the highest byte first", put(good, 0, macho.Magic64), want(), "does not begin like one"},
+		{"load commands longer than the file", little(good, 20, 1<<30), want(), "load commands lie outside the file"},
+		{"a load command of no length", little(good, 36, 0), want(), "load commands cannot be read"},
+		{"more load commands than there are", little(plain, 16, 1), want(), "load commands cannot be read"},
+		{"no load command", little(good, 16, 0), want(), "it has no signature"},
+		{"symbols that are not there", symbols, want(), "changed after it was signed, at byte 0"},
+		{"no processor", put(two, 4, 0), want(), "it is for 0 processors"},
+		{"too many processors", put(two, 4, 9), want(), "it is for 9 processors"},
+		{"a list of processors that is cut short", two[:8], want(), "its list of processors is cut short"},
+		{"a processor twice", sample.Universal(good, good), want(), "one processor twice"},
+		{"two processors' parts that overlap", put(two, 36, binary.BigEndian.Uint32(two[16:])+1), want(), "two processors overlap"},
 		{"a library", library, want(), "a Mach-O file of type"},
 		{"no signature", plain, want(), "it has no signature"},
 		{"the linker's signature", sample.Sign(plain, byLinker), want(), "only the linker signed it"},
@@ -73,7 +98,7 @@ func TestCheckRefusesASignatureThatDoesNotFit(t *testing.T) {
 		{"pages of no size that is known", put(good, directory+36, 0x20020063), want(), "its code directory cannot be read"},
 		{"no blob", put(good, sample.CodeSize, 0), want(), "its signature cannot be read"},
 		{"cut short", good[:len(good)-1], want(), "its signature lies outside the file"},
-		{"a processor's part that is longer than the file", put(sample.Universal(good, signed(macho.CpuAmd64)), 20, 1<<30), want(), "lies outside the file"},
+		{"a processor's part that is longer than the file", put(two, 20, 1<<30), want(), "lies outside the file"},
 		{"one processor of two has none", sample.Universal(good, sample.Program(macho.CpuAmd64, "hello")), want(), "CpuAmd64: it has no signature"},
 	} {
 		if err := machsign.Check(c.program, c.want); err == nil || !strings.Contains(err.Error(), c.says) {

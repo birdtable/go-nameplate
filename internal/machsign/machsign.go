@@ -1,6 +1,8 @@
 // Package machsign reads the signature inside a macOS program and holds it to the bytes it is for.
 //
-// Built on: debug/macho, and the layout of a signature in Apple's cs_blobs.h.
+// Built on: the layout of a program in Apple's loader.h and fat.h, and of a signature in its cs_blobs.h.
+// debug/macho gives the names of the numbers, and reads nothing here: it is not made for a hostile file,
+// and copies a program's symbols with no bound.
 // Adds: whether the signature still fits the program, its Info.plist and its bundle's seal.
 // Configured by: the caller, through Want.
 //
@@ -25,6 +27,11 @@ type Want struct {
 
 const (
 	loadCodeSignature = 0x1d
+
+	// mostProcessors is far above the processors macOS ever ran on at one time.
+	mostProcessors = 8
+	fatHead        = 8
+	fatPart        = 20
 
 	magicSuperBlob     = 0xfade0cc0
 	magicCodeDirectory = 0xfade0c02
@@ -58,36 +65,48 @@ func Check(program []byte, want Want) error {
 	}
 	for _, slice := range slices {
 		if err := checkSlice(slice, want); err != nil {
-			return fmt.Errorf("%s: %w", slice.file.Cpu, err)
+			return fmt.Errorf("%s: %w", slice.cpu, err)
 		}
 	}
 	return nil
 }
 
+// slice is the program for one processor.
 type slice struct {
-	file  *macho.File
+	cpu   macho.Cpu
+	from  uint64 // where it begins in the file
 	bytes []byte
+	count uint32 // how many load commands it says it has
+	loads []byte // and their bytes
 }
 
 func slicesOf(program []byte) ([]slice, error) {
-	fat, err := macho.NewFatFile(bytes.NewReader(program))
-	if errors.Is(err, macho.ErrNotFat) {
+	head, ok := cut(program, 0, fatHead)
+	if !ok || binary.BigEndian.Uint32(head) != macho.MagicFat {
 		one, err := sliceOf(program)
 		if err != nil {
 			return nil, err
 		}
 		return []slice{one}, nil
 	}
-	if err != nil {
-		return nil, fmt.Errorf("no macOS program: %w", err)
+	count := uint64(binary.BigEndian.Uint32(head[4:]))
+	if count == 0 || count > mostProcessors {
+		return nil, fmt.Errorf("no macOS program: it says it is for %d processors", count)
 	}
 	var all []slice
-	for _, arch := range fat.Arches {
-		part, ok := cut(program, uint64(arch.Offset), uint64(arch.Size))
+	kinds := map[uint64]bool{}
+	for i := range count {
+		entry, ok := cut(program, fatHead+i*fatPart, fatPart)
 		if !ok {
-			return nil, errors.New("no macOS program: a processor's part lies outside the file")
+			return nil, errors.New("no macOS program: its list of processors is cut short")
 		}
-		one, err := sliceOf(part)
+		// The processor and its variant together: arm64 and arm64e are two.
+		kind := binary.BigEndian.Uint64(entry)
+		if kinds[kind] {
+			return nil, errors.New("no macOS program: it has one processor twice")
+		}
+		kinds[kind] = true
+		one, err := partOf(program, entry, all)
 		if err != nil {
 			return nil, err
 		}
@@ -96,15 +115,48 @@ func slicesOf(program []byte) ([]slice, error) {
 	return all, nil
 }
 
+// partOf returns the part of a file for several processors that the entry of its list names. It may share
+// no byte with those before it.
+func partOf(program, entry []byte, before []slice) (slice, error) {
+	from, size := uint64(binary.BigEndian.Uint32(entry[8:])), uint64(binary.BigEndian.Uint32(entry[12:]))
+	part, ok := cut(program, from, size)
+	if !ok {
+		return slice{}, errors.New("no macOS program: a processor's part lies outside the file")
+	}
+	for _, other := range before {
+		if from < other.from+uint64(len(other.bytes)) && other.from < from+size {
+			return slice{}, errors.New("no macOS program: the parts of two processors overlap")
+		}
+	}
+	one, err := sliceOf(part)
+	one.from = from
+	return one, err
+}
+
+// sliceOf reads the head of a program for one processor. Every processor that macOS runs on today has the
+// lowest byte of a number first, and a program for another is refused.
 func sliceOf(program []byte) (slice, error) {
-	file, err := macho.NewFile(bytes.NewReader(program))
-	if err != nil {
-		return slice{}, fmt.Errorf("no macOS program: %w", err)
+	head, ok := cut(program, 0, 28)
+	if !ok {
+		return slice{}, errors.New("no macOS program: it is too short")
 	}
-	if file.Type != macho.TypeExec {
-		return slice{}, fmt.Errorf("no macOS program, but a Mach-O file of type %s", file.Type)
+	field := func(at int) uint32 { return binary.LittleEndian.Uint32(head[at:]) }
+	size := uint64(len(head))
+	switch field(0) {
+	case macho.Magic32:
+	case macho.Magic64:
+		size += 4
+	default:
+		return slice{}, errors.New("no macOS program: it does not begin like one")
 	}
-	return slice{file: file, bytes: program}, nil
+	if kind := macho.Type(field(12)); kind != macho.TypeExec {
+		return slice{}, fmt.Errorf("no macOS program, but a Mach-O file of type %s", kind)
+	}
+	loads, ok := cut(program, size, uint64(field(20)))
+	if !ok {
+		return slice{}, errors.New("no macOS program: its load commands lie outside the file")
+	}
+	return slice{cpu: macho.Cpu(field(4)), bytes: program, count: field(16), loads: loads}, nil
 }
 
 func checkSlice(s slice, want Want) error {
@@ -133,13 +185,24 @@ func checkSlice(s slice, want Want) error {
 
 // signatureOf returns where the signature begins, and the signature.
 func signatureOf(s slice) (uint64, []byte, error) {
-	for _, load := range s.file.Loads {
-		raw := load.Raw()
-		if len(raw) < 16 || s.file.ByteOrder.Uint32(raw) != loadCodeSignature {
+	rest := s.loads
+	// Each turn takes eight bytes or more off rest, or ends, whatever the count says.
+	for range s.count {
+		head, ok := cut(rest, 0, 8)
+		if !ok {
+			return 0, nil, errors.New("its load commands cannot be read")
+		}
+		size := uint64(binary.LittleEndian.Uint32(head[4:]))
+		load, ok := cut(rest, 0, size)
+		if !ok || size < 8 {
+			return 0, nil, errors.New("its load commands cannot be read")
+		}
+		rest = rest[size:]
+		if len(load) < 16 || binary.LittleEndian.Uint32(load) != loadCodeSignature {
 			continue
 		}
-		start := uint64(s.file.ByteOrder.Uint32(raw[8:]))
-		signature, ok := cut(s.bytes, start, uint64(s.file.ByteOrder.Uint32(raw[12:])))
+		start := uint64(binary.LittleEndian.Uint32(load[8:]))
+		signature, ok := cut(s.bytes, start, uint64(binary.LittleEndian.Uint32(load[12:])))
 		if !ok {
 			return 0, nil, errors.New("its signature lies outside the file")
 		}

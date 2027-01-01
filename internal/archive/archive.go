@@ -53,6 +53,13 @@ type Entry struct {
 	Target string
 }
 
+// The most of a name that Read takes. tar itself has room for a name of a megabyte, and each folder in
+// a name is kept on its own: without these, one small entry fills the memory.
+const (
+	mostNameBytes = 1024
+	mostNameParts = 32
+)
+
 // Limits hold what Read takes into memory. Both are more than zero.
 type Limits struct {
 	Entries int
@@ -121,6 +128,10 @@ func isRoot(header *tar.Header) bool {
 }
 
 func entryOf(header *tar.Header) (Entry, error) {
+	// First, so that no other refusal repeats a name of any length.
+	if size := len(header.Name); size > mostNameBytes {
+		return Entry{}, refused("a name in it is %d bytes long, and the most is %d", size, mostNameBytes)
+	}
 	if header.Mode&^0o777 != 0 {
 		return Entry{}, refused("%q has more than permission bits in its mode, %o", header.Name, header.Mode)
 	}
@@ -169,6 +180,9 @@ func plainRecord(key string) bool {
 func checkName(name string) error {
 	if !fs.ValidPath(name) || name == "." {
 		return refused("the name %q is no clean path inside the archive", name)
+	}
+	if parts := strings.Count(name, "/") + 1; parts > mostNameParts {
+		return refused("the name %q has %d parts, and the most is %d", name, parts, mostNameParts)
 	}
 	return nil
 }

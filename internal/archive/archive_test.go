@@ -118,6 +118,8 @@ func TestReadRefusesAHostileArchive(t *testing.T) {
 		{"a path out of the folder", []tar.Header{file("../demo")}, "no clean path"},
 		{"a path out and in again", []tar.Header{file("a/../../demo")}, "no clean path"},
 		{"an absolute path", []tar.Header{file("/etc/demo")}, "no clean path"},
+		{"a name too long", []tar.Header{file(strings.Repeat("a", 1025))}, "1025 bytes long, and the most is 1024"},
+		{"a name of too many folders", []tar.Header{file(strings.Repeat("a/", 32) + "a")}, "has 33 parts, and the most is 32"},
 		{"a path with a backslash", []tar.Header{file(`..\demo`)}, "cannot be kept on every system"},
 		{"a device's name", []tar.Header{file("docs/NUL")}, "cannot be kept on every system"},
 		{"a link out of the folder", []tar.Header{link("demo", "../demo")}, "leads out of the archive"},
@@ -140,6 +142,18 @@ func TestReadRefusesAHostileArchive(t *testing.T) {
 		got, err := archive.Read(bytes.NewReader(zipped(t, tarOf(t, c.headers...))), limits())
 		if !errors.Is(err, archive.ErrRefused) || !strings.Contains(err.Error(), c.says) || got != nil {
 			t.Errorf("%s: %d entries, %v, want a refusal with %q", c.name, len(got), err, c.says)
+		}
+	}
+}
+
+// The longest name, and the one of the most folders, are still taken.
+func TestReadTakesANameAtItsLimits(t *testing.T) {
+	t.Parallel()
+	long := strings.Repeat(strings.Repeat("a", 127)+"/", 7) + strings.Repeat("a", 128)
+	for _, name := range []string{long, strings.Repeat("b/", 31) + "b"} {
+		got, err := archive.Read(bytes.NewReader(zipped(t, tarOf(t, file(name)))), limits())
+		if err != nil || len(got) != 1 || got[0].Name != name {
+			t.Errorf("a name of %d bytes: %d entries, %v", len(name), len(got), err)
 		}
 	}
 }

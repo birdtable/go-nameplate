@@ -114,8 +114,13 @@ func TestCheckRefusesAnIconThatIsNotWhole(t *testing.T) {
 		t.Fatal("there is no element ic10")
 	}
 	without := slices.Delete(slices.Clone(all), large, large+1)
-	cut := slices.Clone(all)
-	cut[large] = element("ic10", all[large][8:len(all[large])-20])
+	// with returns the good file with another element in the place of the largest picture.
+	with := func(name string, body []byte) []byte {
+		changed := slices.Clone(all)
+		changed[large] = element(name, body)
+		return joined(changed...)
+	}
+	whole := all[large][8:]
 	for _, c := range []struct {
 		name string
 		file []byte
@@ -126,10 +131,14 @@ func TestCheckRefusesAnIconThatIsNotWhole(t *testing.T) {
 		{"cut short", good[:len(good)-1], "no .icns file"},
 		{"an element longer than the file", joined(append([]byte("ic10"), 0xff, 0xff, 0xff, 0xff)), "do not fill it"},
 		{"an element of no length", joined(append([]byte("ic10"), 0, 0, 0, 0)), "do not fill it"},
-		{"one size missing", joined(without...), "no picture of 1024 pixels"},
-		{"a picture cut short", joined(cut...), "a picture in the .icns"},
-		{"a picture that is not square", joined(append(slices.Clone(all), element("ic10", oblong))...), "is 8 by 16"},
-		{"a picture that says it is huge", joined(append(slices.Clone(all), element("ic10", huge))...), "says it is 100000 by 100000"},
+		{"one size missing", joined(without...), `lacks ["ic10"]`},
+		{"a picture cut short", with("ic10", whole[:len(whole)-20]), "a picture in the .icns"},
+		{"a picture that is not square", with("ic10", oblong), "says it is 8 by 16"},
+		{"a picture that says it is huge", with("ic10", huge), "says it is 100000 by 100000"},
+		{"an .icns file inside it", with("ic10", joined(element("ic10", huge))), `"ic10" in the .icns is no PNG`},
+		{"a picture twice", joined(append(slices.Clone(all), all[large])...), "or has it twice"},
+		{"a kind of picture that is not written here", joined(append(slices.Clone(all), element("icp4", small))...), `an element "icp4"`},
+		{"an element with nothing in it", with("ic10", nil), "do not fill it"},
 	} {
 		if err := icon.Check(c.file); err == nil || !strings.Contains(err.Error(), c.says) {
 			t.Errorf("%s: %v, want an error with %q", c.name, err, c.says)
