@@ -14,7 +14,7 @@ than one program.
 - A desktop entry and icons for each part of a deb or an rpm, from the same description.
 - A check that reads the names and the icon back from what you packed.
 - A running program finds the other parts of its release, in a plain folder or in a macOS app.
-- A notification under a part's name and icon, in this version on Linux alone.
+- A notification under a part's name and icon, on Linux and Windows.
 - A program that imports the root package alone gets no other module with it.
 
 It is not for windows or any other user interface, installing or moving a service, terminal output or
@@ -237,10 +237,17 @@ no other: call it when your program is removed, because nothing else does. Witho
 
 For an icon on Windows, ask for the picture in `nameplate.json`, as [above](#packing-a-windows-release).
 `Register` finds it beside the program by itself and writes its path into the same key. Where the file is not
-there, the notification carries the name alone, and `Register` gives no error. Call `Register` each time the
-program starts: an update can move the file.
+there, the notification carries the name alone, and `Register` gives no error. On Windows, call `Register`
+each time the program starts: an update can move the file.
 
 On Linux `Register` and `Forget` have nothing to do. Call them all the same, and your program is right on both.
+
+On macOS this version sends nothing, and `Register` and `Forget` do nothing. A later version is meant to ask
+the person there, in `Register`, whether the program may notify. So on macOS call it at a moment when a
+person is present, and not when a service starts.
+
+On Linux and Windows `Send` takes any part of the release, not only the one that is running. A later version
+is expected to send on macOS for the running part alone. That is not tried yet.
 
 No error means that the system took the notification, never that a person saw it.
 
@@ -255,6 +262,7 @@ characters and a text after 850. A text is shown as it is written, never as mark
 
 ## What it cannot do
 
+- `notify` does not send on macOS yet.
 - `notify` has no buttons, replies, sounds or pictures, and does not take a notification back. Sending from
   a sandboxed Linux app, a Flatpak for example, is not tested.
 - On GNOME a notification can go again at once when GNOME knows the sending program as an app: because it has a
