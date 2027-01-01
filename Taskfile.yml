@@ -195,7 +195,7 @@ tasks:
           total=$(git ls-files '*.go' ':(exclude,glob)**/*_test.go' ':(exclude)tools' | xargs cat | wc -l)
           echo "root package: $((root)) lines; module: $((total)) of {{.CEILING}}"
           test $((root)) -gt 0
-        test $((total)) -le {{.CEILING}}
+          test $((total)) -le {{.CEILING}}
         timeout: 1m
 
   changelog:
