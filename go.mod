@@ -8,11 +8,13 @@ require (
 	github.com/birdtable/go-files v0.45.0
 	github.com/birdtable/go-proc v0.60.0
 	github.com/jackmordaunt/icns/v4 v4.2.0
+	github.com/tc-hib/winres v0.3.1
 )
 
 require (
-	golang.org/x/image v0.46.0 // indirect
-	golang.org/x/sys v0.50.0 // indirect
+	github.com/nfnt/resize v0.0.0-20180221191011-83c6a9932646 // indirect
+	golang.org/x/image v0.49.0 // indirect
+	golang.org/x/sys v0.51.0 // indirect
 	golang.org/x/term v0.47.0 // indirect
-	golang.org/x/text v0.44.0 // indirect
+	golang.org/x/text v0.45.0 // indirect
 )

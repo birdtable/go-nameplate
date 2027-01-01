@@ -58,7 +58,7 @@ func TestTheExitCodeTellsAWrongCallFromARedCheck(t *testing.T) {
 		{"an archive without its version", []string{"check", "--data", good, "x.tar.gz"}, exitUsage, "", "go together"},
 		{"a version without an archive", []string{"check", "--data", good, "--version", "v1.2.3"}, exitUsage, "", "go together"},
 		{"checksums without an archive", []string{"check", "--data", good, "--checksums", "x"}, exitUsage, "", "--checksums is for archives"},
-		{"pack without an archive", []string{"pack", "--data", good}, exitUsage, "", "it takes one tar.gz"},
+		{"pack without an archive", []string{"pack", "--data", good}, exitUsage, "", "it takes one tar.gz or zip"},
 		{"a good project", []string{"check", "--data", good}, exitGood, "good: ", ""},
 		{"no data file", []string{"check", "--data", good + "x"}, exitRed, "", "nameplate.jsonx"},
 	} {

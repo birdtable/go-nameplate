@@ -34,12 +34,14 @@ const (
 type packing struct {
 	project      project
 	app          macapp.App
+	version      string
 	archive      string
 	sums         string
 	resvg, signs string
 }
 
-// pack puts the names, the icon and the signature into one finished macOS archive, and writes the
+// pack puts the names and the icon into one finished archive, a macOS tar.gz, which it also signs, or a
+// Windows zip, and writes the
 // archive's new line into the checksum file. It installs nothing and registers nothing.
 func pack(ctx context.Context, args []string, out io.Writer) error {
 	flags := flag.NewFlagSet("nameplate pack", flag.ContinueOnError)
@@ -47,12 +49,15 @@ func pack(ctx context.Context, args []string, out io.Writer) error {
 	version := flags.String("version", "", "the release's version, such as v1.2.3")
 	checksums := flags.String("checksums", "", "the release's checksum file, which has a line for the archive")
 	resvg := flags.String("resvg", "", "the resvg program")
-	rcodesign := flags.String("rcodesign", "", "the rcodesign program")
+	rcodesign := flags.String("rcodesign", "", "the rcodesign program, for a tar.gz")
 	if err := parse(flags, args); err != nil {
 		return err
 	}
-	if flags.NArg() != 1 || *version == "" || *checksums == "" || *resvg == "" || *rcodesign == "" {
-		return usageError{err: errors.New("it takes one tar.gz, and needs --version, --checksums, --resvg and --rcodesign")}
+	if flags.NArg() != 1 || *version == "" || *checksums == "" || *resvg == "" {
+		return usageError{err: errors.New("it takes one tar.gz or zip, and needs --version, --checksums and --resvg")}
+	}
+	if !isZip(flags.Arg(0)) && *rcodesign == "" {
+		return usageError{err: errors.New("a tar.gz needs --rcodesign too")}
 	}
 	read, err := readProject(*data)
 	if err != nil {
@@ -62,7 +67,7 @@ func pack(ctx context.Context, args []string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	job := packing{project: read, app: app, archive: flags.Arg(0), sums: *checksums}
+	job := packing{project: read, app: app, version: *version, archive: flags.Arg(0), sums: *checksums}
 	if job.resvg, err = filepath.Abs(*resvg); err != nil {
 		return fmt.Errorf("the path of resvg: %w", err)
 	}
@@ -95,7 +100,12 @@ func (p packing) run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("%w: build the release again", err)
 	}
-	packed, err := p.packed(ctx, old)
+	var packed []byte
+	if isZip(p.archive) {
+		packed, err = packZip(old, windowsRelease(ctx, p.project, p.version, p.resvg))
+	} else {
+		packed, err = p.packedApp(ctx, old)
+	}
 	if err != nil {
 		return err
 	}
@@ -112,8 +122,8 @@ func (p packing) run(ctx context.Context) error {
 	return nil
 }
 
-// packed returns the packed archive's bytes, read back and checked.
-func (p packing) packed(ctx context.Context, old []byte) ([]byte, error) {
+// packedApp returns the packed tar.gz's bytes, read back and checked.
+func (p packing) packedApp(ctx context.Context, old []byte) ([]byte, error) {
 	entries, err := readArchive(old)
 	if err != nil {
 		return nil, err
