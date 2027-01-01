@@ -103,7 +103,7 @@ that imports the root package alone compiles none of them in.
 
 ## Status
 
-v0.1.0 is the first release. Every exported name, and every flag of the command, is experimental and
+The latest release is v0.2.0. Every exported name, and every flag of the command, is experimental and
 can change in a later 0.x release; [CHANGELOG.md](CHANGELOG.md) and the
 [releases](https://github.com/birdtable/go-nameplate/releases) say what changed.
 
