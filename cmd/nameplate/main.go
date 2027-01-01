@@ -35,7 +35,7 @@ type command struct {
 
 func commands() []command {
 	return []command{
-		{name: "pack", does: "put the names, the icon and the signature into a finished macOS archive", run: pack},
+		{name: "pack", does: "put the names and the icon into a finished macOS archive or Windows zip", run: pack},
 		{name: "check", does: "hold nameplate.json, its drawing and packed archives to what a release needs", run: check},
 		{name: "linux", does: "write what a Linux package holds, or check an unpacked one", run: linuxPackage},
 	}

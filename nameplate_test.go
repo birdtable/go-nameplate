@@ -14,6 +14,7 @@ const whole = `{
     {"name": "demo-engine", "title": "Demo Engine", "identifier": "com.example.demo.engine"}
   ],
   "drawing": "mark/demo.svg",
+  "windows": {"company": "Example Company", "copyright": "(c) Example Company"},
   "linux": {"comment": "Shows a demo", "categories": ["Utility"]}
 }`
 
@@ -27,6 +28,7 @@ func TestParseReadsEveryField(t *testing.T) {
 		},
 		Drawing: "mark/demo.svg",
 		Linux:   nameplate.Linux{Comment: "Shows a demo", Categories: []string{"Utility"}},
+		Windows: nameplate.Windows{Company: "Example Company", Copyright: "(c) Example Company"},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("Parse = %+v, %v, want %+v", got, err, want)
@@ -65,6 +67,8 @@ func TestParseRefusesWhatCannotBePacked(t *testing.T) {
 		"a drawing with a drive":      {`"mark/demo.svg"`, `"C:/demo.svg"`, "drawing"},
 		"a comment of two lines":      {`"Shows a demo"`, `"Shows\nExec=x"`, "linux.comment"},
 		"a category with ';'":         {`["Utility"]`, `["Utility;Game"]`, "linux.categories"},
+		"a company of two lines":      {`"Example Company",`, `"Example\nCompany",`, "windows.company"},
+		"a copyright too long":        {`"(c) Example Company"`, `"` + strings.Repeat("a", 257) + `"`, "windows.copyright"},
 	} {
 		data := strings.Replace(whole, change.old, change.new, 1)
 		if data == whole {

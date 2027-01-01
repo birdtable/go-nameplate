@@ -10,6 +10,7 @@ than one program.
 
 - One description of a program, `nameplate.json`: shown names, one drawing, an identifier for each part.
 - A finished macOS archive becomes an app with a bundle for each part, its icon and an ad hoc signature.
+- A finished Windows zip gets each program's name, version details and icon.
 - A desktop entry and icons for each part of a deb or an rpm, from the same description.
 - A check that reads the names and the icon back from what you packed.
 - A running program finds the other parts of its release, in a plain folder or in a macOS app.
@@ -63,27 +64,30 @@ Run with no engine beside it, it prints:
     Demo Engine is not installed
 
 A project calls the command at two points of its own build: `nameplate linux` before the build tool
-makes its Linux packages, and `nameplate pack` after it has written the macOS archives.
+makes its Linux packages, and `nameplate pack` after it has written the macOS archives and Windows zips.
 
 ## Packages
 
 | Package | What you get | Built on |
 |---|---|---|
 | `github.com/birdtable/go-nameplate` | `Parse` the description, and find the parts of a release with `Part` | the standard library alone |
-| `github.com/birdtable/go-nameplate/cmd/nameplate` | the command a project calls from its build | go-files, go-proc, icns |
+| `github.com/birdtable/go-nameplate/cmd/nameplate` | the command a project calls from its build | go-files, go-proc, icns, winres |
 
 The command requires [go-files](https://github.com/birdtable/go-files), to read your project's files
 without leaving its folder, [go-proc](https://github.com/birdtable/go-proc), to run the programs
-you give it, and [icns](https://github.com/jackmordaunt/icns), to write the macOS icon file. A program
+you give it, [icns](https://github.com/jackmordaunt/icns), to write the macOS icon file, and
+[winres](https://github.com/tc-hib/winres), to write a Windows program's resources. A program
 that imports the root package alone compiles none of them in.
 
 ## Platforms
 
 - **The library** is tested on Linux, macOS and Windows.
-- **`nameplate pack`** packs macOS releases, and runs on Linux and macOS. CI packs on both, and on a
-  Mac holds the apps to `codesign --verify --deep --strict` and starts the arm64 programs.
+- **`nameplate pack`** packs macOS archives and Windows zips. macOS archives are packed on Linux and
+  macOS: CI packs on both, and on a Mac holds the apps to `codesign --verify --deep --strict` and starts
+  the arm64 programs.
 - **`nameplate linux`** writes and checks what a deb or an rpm holds. CI builds both on Linux.
-- **Windows programs** are not packed.
+- **Windows zips** are packed and checked in CI on Linux. On hosted amd64 and arm64 Windows, CI starts a
+  packed program and reads its details with Windows' own `VersionInfo`.
 
 ## Compared with
 
@@ -135,6 +139,33 @@ that its checksum does not fit: `check` and `pack` both refuse it, and the relea
 [rcodesign](https://github.com/indygreg/apple-platform-rs) by their sha256 and gives the paths; this
 repository tries 0.51.0 and 0.29.0.
 
+## Packing a Windows release
+
+Once for each Windows zip that the build tool has written, and before any signing:
+
+    nameplate pack --data nameplate.json --version v1.2.3 --checksums checksums.txt \
+        --resvg <path> demo_windows_amd64.zip
+
+The zip must hold each program as `<typed name>.exe`. `pack` writes a new zip in its place: each of these
+programs then shows its part's name, its version details and the drawing as its icon. Every other file
+stays as it was, and so do a program's other resources, a manifest for example. The zip's line in the
+checksum file is then written again. It runs on Linux too, and the same input gives the same bytes. A
+signed `.exe` is refused: packing changes the file.
+
+    nameplate check --data nameplate.json --version v1.2.3 --checksums checksums.txt --resvg <path> \
+        demo_windows_amd64.zip
+
+It reads the names, the version details and the icon back from the zip.
+
+Two optional fields of the data file add who makes the program; one that is empty is left out:
+
+```json
+"windows": {"company": "Example Company", "copyright": "© Example Company"}
+```
+
+These details sign nothing. A PC with Smart App Control can refuse an unsigned program outright; see
+[Microsoft's page on Smart App Control](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview).
+
 ## A deb and an rpm
 
 Before the project's build tool makes its packages:
@@ -162,19 +193,21 @@ and resvg:
 It does not stand in for `desktop-file-validate`. This repository's CI builds a deb and an rpm this way with
 nfpm 2.49.2, unpacks both and runs the two checks.
 
-## What the first version cannot do
+## What it cannot do
 
 - Its icon does not show in Login Items on macOS without an Apple certificate. Its name does.
 - macOS does not open a copy that a browser downloaded without one either.
 - GNOME System Monitor shows the file's name.
+- A PC with Smart App Control can refuse an unsigned Windows program outright, packed or not.
+- A signed `.exe` is not packed: run `pack` before any signing.
 - Renaming the app is not supported: the parts are then not found.
 - An ad hoc signature shows that nothing changed since it was made. It does not say who made it, and
   anybody can change an app and sign it again this way.
-- `check` reads the signatures itself, and looks at less than `codesign --verify --strict` does on a Mac. It
-  holds the icon to its form and its sizes, and does not compare it with the drawing.
+- `check` reads the signatures of a macOS app itself, and looks at less than `codesign --verify --strict` does
+  on a Mac. It holds that app's icon to its form and its sizes, and does not compare it with the drawing.
 
-Not known: whether macOS shows its "can run in the background" notice, and whether Activity Monitor
-shows the icon.
+Not known: whether macOS shows its "can run in the background" notice, whether Activity Monitor shows the
+icon, and what Windows Task Manager shows.
 
 ## Docs
 

@@ -26,6 +26,8 @@ type Nameplate struct {
 	Drawing string `json:"drawing"`
 	// Linux is what only a Linux desktop shows.
 	Linux Linux `json:"linux"`
+	// Windows is what only Windows shows.
+	Windows Windows `json:"windows"`
 }
 
 // Linux is what a Linux desktop shows about a program beside its name and icon.
@@ -34,6 +36,14 @@ type Linux struct {
 	Comment string `json:"comment"`
 	// Categories are the desktop menu's categories, such as Utility.
 	Categories []string `json:"categories"`
+}
+
+// Windows is what Windows shows about a program beside its name and icon. Each field may be left out.
+type Windows struct {
+	// Company is who makes the program.
+	Company string `json:"company"`
+	// Copyright is the copyright line.
+	Copyright string `json:"copyright"`
 }
 
 // maxTitle is the longest Title in bytes: with ".app" behind it, it is still a
@@ -93,6 +103,9 @@ func (n Nameplate) check() error {
 	if n.Drawing == "." || !fs.ValidPath(n.Drawing) || strings.ContainsAny(n.Drawing, `\:`) {
 		return fmt.Errorf("drawing: %q is not a relative path with forward slashes inside the folder", n.Drawing)
 	}
+	if err := n.Windows.check(); err != nil {
+		return err
+	}
 	return n.Linux.check()
 }
 
@@ -103,6 +116,18 @@ func (l Linux) check() error {
 	for _, c := range l.Categories {
 		if !category.MatchString(c) {
 			return fmt.Errorf("linux.categories: %q is not a category's name", c)
+		}
+	}
+	return nil
+}
+
+// maxLine is the longest company or copyright line in bytes.
+const maxLine = 256
+
+func (w Windows) check() error {
+	for _, line := range []struct{ field, text string }{{"company", w.Company}, {"copyright", w.Copyright}} {
+		if len(line.text) > maxLine || !utf8.ValidString(line.text) || strings.ContainsFunc(line.text, unicode.IsControl) {
+			return fmt.Errorf("windows.%s: it is not one line of text of at most %d bytes", line.field, maxLine)
 		}
 	}
 	return nil
