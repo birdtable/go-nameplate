@@ -141,10 +141,10 @@ system does with a notification.
 - **`nameplate linux`** writes and checks what a deb or an rpm holds. CI builds both on Linux.
 - **`notify`, Linux:** CI sends to a stand-in service and reads back every field.
 - **`notify`, Windows:** CI checks the message and the registry key, and that Windows takes a notification.
-- **`notify`, macOS:** CI checks that macOS takes the question, and that each refusal gives its error. Nobody can
-  click Allow there, so what follows a Yes isn't tested, nor what an update does to an answer. A question
-  that nobody had answered was still there after an update with a new ad hoc signature. Tried on macOS 15 and
-  26 with an ad hoc signature, not with a Developer ID.
+- **`notify`, macOS:** CI checks that macOS takes the question, and the errors outside the app, before the
+  question and while it is open. Nobody can answer there, so neither what follows a Yes nor a person's No is
+  tested, nor what an update does to an answer. A question that nobody had answered was still there after an
+  update with a new ad hoc signature. Tried on macOS 15 and 26 with an ad hoc signature, not with a Developer ID.
 - That a notification appears on a screen is tested on no system.
 
 ## Compared with

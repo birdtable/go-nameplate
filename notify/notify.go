@@ -39,10 +39,10 @@
 // the same, Register gives ErrNotAsked: nobody was asked, so ask the next time the program starts.
 //
 // This was tried on hosted Macs with macOS 15 and 26 and an ad hoc signature, not with a Developer ID
-// signature and not on a person's own Mac. CI checks that macOS takes the question of a packed app, and that
-// each refusal gives its error. Nobody can click Allow there, so what comes after a Yes is not tested, nor
-// what an update does to a person's answer. What was seen is that a question nobody had answered was still
-// there after an update with a new ad hoc signature.
+// signature and not on a person's own Mac. CI checks that macOS takes the question of a packed app, and the
+// errors outside the app, before the question and while it is open. Nobody can answer there, so neither what
+// comes after a Yes nor a person's No is tested, nor what an update does to an answer. What was seen is that
+// a question nobody had answered was still there after an update with a new ad hoc signature.
 //
 // # Windows
 //
@@ -144,8 +144,9 @@ func Register(ctx context.Context, p nameplate.Part) error {
 // the running part alone.
 //
 // It waits for the system's answer while ctx allows, so give it one that ends. On Linux ctx does not end
-// the dialling of the session bus before that. Windows may still show a notification whose ctx ended while
-// Send waited. Send sends nothing for a part whose identifier is not of the form com.example.program.
+// the dialling of the session bus before that. macOS and Windows may still show a notification whose ctx
+// ended while Send waited, so a second try can show it twice. Send sends nothing for a part whose identifier
+// is not of the form com.example.program.
 func Send(ctx context.Context, p nameplate.Part, title, text string) error {
 	if err := check(p); err != nil {
 		return err
