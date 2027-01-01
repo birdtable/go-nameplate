@@ -7,6 +7,7 @@ toolchain go1.27.5
 require (
 	github.com/birdtable/go-files v0.45.0
 	github.com/birdtable/go-proc v0.60.0
+	github.com/godbus/dbus/v5 v5.2.4
 	github.com/jackmordaunt/icns/v4 v4.2.0
 	github.com/tc-hib/winres v0.3.1
 )

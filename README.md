@@ -14,10 +14,11 @@ than one program.
 - A desktop entry and icons for each part of a deb or an rpm, from the same description.
 - A check that reads the names and the icon back from what you packed.
 - A running program finds the other parts of its release, in a plain folder or in a macOS app.
-- A program that imports the library gets no other module with it.
+- A notification under a part's name and icon, in this version on Linux alone.
+- A program that imports the root package alone gets no other module with it.
 
-It is not for windows or any other user interface, installing or moving a service, terminal output,
-updates, or, in this version, notifications.
+It is not for windows or any other user interface, installing or moving a service, terminal output or
+updates.
 
 ## Install
 
@@ -71,13 +72,15 @@ makes its Linux packages, and `nameplate pack` after it has written the macOS ar
 | Package | What you get | Built on |
 |---|---|---|
 | `github.com/birdtable/go-nameplate` | `Parse` the description, and find the parts of a release with `Part` | the standard library alone |
+| `github.com/birdtable/go-nameplate/notify` | `Send` a notification under a part's name and icon | godbus, on Linux |
 | `github.com/birdtable/go-nameplate/cmd/nameplate` | the command a project calls from its build | go-files, go-proc, icns, winres |
 
 The command requires [go-files](https://github.com/birdtable/go-files), to read your project's files
 without leaving its folder, [go-proc](https://github.com/birdtable/go-proc), to run the programs
 you give it, [icns](https://github.com/jackmordaunt/icns), to write the macOS icon file, and
-[winres](https://github.com/tc-hib/winres), to write a Windows program's resources. A program
-that imports the root package alone compiles none of them in.
+[winres](https://github.com/tc-hib/winres), to write a Windows program's resources. `notify` requires
+[godbus](https://github.com/godbus/dbus), to speak to a Linux desktop. A program that imports the root
+package alone compiles none of them in.
 
 ## Platforms
 
@@ -88,6 +91,8 @@ that imports the root package alone compiles none of them in.
 - **`nameplate linux`** writes and checks what a deb or an rpm holds. CI builds both on Linux.
 - **Windows zips** are packed and checked in CI on Linux. On hosted amd64 and arm64 Windows, CI starts a
   packed program and reads its details with Windows' own `VersionInfo`.
+- **`notify`** sends on Linux alone in this version; on macOS and Windows `Send` gives `ErrNoService`. CI
+  sends to a stand-in service and reads back every field. No desktop's own display is tested.
 
 ## Compared with
 
@@ -193,8 +198,41 @@ and resvg:
 It does not stand in for `desktop-file-validate`. This repository's CI builds a deb and an rpm this way with
 nfpm 2.49.2, unpacks both and runs the two checks.
 
+## Sending a notification
+
+```go
+part := plate.Parts[0]
+err := notify.Send(ctx, part, "Copy finished", "All 12 files are there.")
+if errors.Is(err, notify.ErrNoService) {
+	// Nothing here shows notifications: a server, or a system that this version does not send on.
+}
+```
+
+On Linux `Send` hands the notification to the desktop's own service, over the session bus. It starts no
+program and no shell; the bus itself may start that service when it is not running yet. The name is the
+part's title. The icon is the one that `nameplate linux` writes, so it shows once the package is installed.
+Give `Send` a context that ends: it waits for the service's answer.
+
+`Register`, called once before the first `Send`, and `Forget`, which takes back what `Register` did, have
+nothing to do on Linux. They are there for the systems that need them.
+
+No error means that the system took the notification, never that a person saw it.
+
+Title and text can come from somebody else. `Send` takes out the characters that turn the direction of
+writing, replaces other control characters, keeps the title to one line, and cuts a title after 150
+characters and a text after 850. A text is shown as it is written, never as markup. What that does not stop:
+
+- On GNOME a web address in the text can be clicked, also when somebody else wrote it. Don't pass on text
+  from people you don't trust as if your program said it.
+- A name can be written to look like another one, and `https://bank.example@other.example/` leads to
+  `other.example`.
+
 ## What it cannot do
 
+- `notify` has no buttons, replies, sounds or pictures, and does not take a notification back. Sending from
+  a sandboxed Linux app, a Flatpak for example, is not tested.
+- GNOME does not list the program in its notification settings because of `notify`: it treats the
+  notifications as those of a program it does not know. This is read from GNOME's code, not tried.
 - Its icon does not show in Login Items on macOS without an Apple certificate. Its name does.
 - macOS does not open a copy that a browser downloaded without one either.
 - GNOME System Monitor shows the file's name.
