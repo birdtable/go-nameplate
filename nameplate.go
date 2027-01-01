@@ -45,7 +45,7 @@ var (
 	identifier = regexp.MustCompile(`^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$`)
 	category   = regexp.MustCompile(`^[A-Za-z0-9-]+$`)
 	// reserved is a name Windows keeps for a device, with any ending.
-	reserved = regexp.MustCompile(`(?i)^(con|prn|aux|nul|conin\$|conout\$|com[1-9]|lpt[1-9]) *(\.|$)`)
+	reserved = regexp.MustCompile(`(?i)^(con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³]) *(\.|$)`)
 )
 
 // Parse reads the content of a nameplate.json.

@@ -49,6 +49,7 @@ func TestParseRefusesWhatCannotBePacked(t *testing.T) {
 		"a name Windows reserves":     {`"name": "demo",`, `"name": "con",`, "name to type"},
 		"a name too long":             {`"name": "demo",`, `"name": "` + strings.Repeat("a", 201) + `",`, "name to type"},
 		"a title Windows reserves":    {`"title": "Demo",`, `"title": "Lpt1.txt",`, "file's name"},
+		"a title with a superscript":  {`"title": "Demo",`, `"title": "COM¹",`, "file's name"},
 		"no title":                    {`"title": "Demo",`, ``, "file's name"},
 		"a title that climbs":         {`"title": "Demo",`, `"title": "..",`, "file's name"},
 		"a title with a slash":        {`"title": "Demo",`, `"title": "a/Demo",`, "file's name"},
