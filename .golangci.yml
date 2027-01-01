@@ -406,6 +406,7 @@ linters:
           allow:
             - $gostd
             - github.com/birdtable/go-nameplate$
+            - github.com/birdtable/go-nameplate/internal/archive$
             - github.com/tc-hib/winres$
             - github.com/tc-hib/winres/version$
         # slot layer-rows end

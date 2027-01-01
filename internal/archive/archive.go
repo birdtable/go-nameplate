@@ -129,8 +129,8 @@ func isRoot(header *tar.Header) bool {
 
 func entryOf(header *tar.Header) (Entry, error) {
 	// First, so that no other refusal repeats a name of any length.
-	if size := len(header.Name); size > mostNameBytes {
-		return Entry{}, refused("a name in it is %d bytes long, and the most is %d", size, mostNameBytes)
+	if err := checkLength(header.Name); err != nil {
+		return Entry{}, err
 	}
 	if header.Mode&^0o777 != 0 {
 		return Entry{}, refused("%q has more than permission bits in its mode, %o", header.Name, header.Mode)
@@ -175,6 +175,32 @@ func plainRecord(key string) bool {
 	default:
 		return false
 	}
+}
+
+// CheckNames holds the names of an archive that Read did not take, such as a zip, to Read's rules for
+// names. It looks at Name and Kind alone, and what it refuses is ErrRefused.
+func CheckNames(entries []Entry) error {
+	seen := newTree()
+	for _, entry := range entries {
+		// First, as in Read.
+		if err := checkLength(entry.Name); err != nil {
+			return err
+		}
+		if err := checkName(entry.Name); err != nil {
+			return err
+		}
+		if err := seen.add(entry); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func checkLength(name string) error {
+	if size := len(name); size > mostNameBytes {
+		return refused("a name in it is %d bytes long, and the most is %d", size, mostNameBytes)
+	}
+	return nil
 }
 
 func checkName(name string) error {

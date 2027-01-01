@@ -296,7 +296,7 @@ func TestPackZipAndCheckZipRefuseWhatTheyCannotTrust(t *testing.T) {
 	}{
 		{"has no demo.exe", []file{{name: "other.exe", data: exe}}},
 		{"demo.exe twice", []file{demo, {name: "bin/demo.exe", data: exe}}},
-		{"twice", []file{demo, {name: "DEMO.exe", data: exe}}},
+		{"one name on some systems", []file{demo, {name: "DEMO.exe", data: exe}}},
 		{"leave its folder", []file{demo, {name: "../x", data: exe}}},
 		{"leave its folder", []file{demo, {name: "/x", data: exe}}},
 		{"leave its folder", []file{demo, {name: `a\..\x`, data: exe}}},

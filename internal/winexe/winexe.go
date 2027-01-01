@@ -1,8 +1,8 @@
 // Package winexe gives a finished Windows program its shown name, version details and icon, and reads
 // them back. It changes the .exe itself, so a project's build stays as it is.
 //
-// Built on: the standard library, with debug/pe's header types, and winres, which reads and writes a
-// program's resources and tells whether it is signed.
+// Built on: the standard library, with debug/pe's header types; winres, which reads and writes a
+// program's resources and tells whether it is signed; and internal/archive's check of names.
 // Adds: bounds on what a program may name before winres reads it, the details each part gets, the
 // exchange of the icon a program shows, and the same work on each part's program in a release's zip,
 // which is read as something hostile.
@@ -288,25 +288,19 @@ func verify(exe []byte, own details, icon *winres.Icon) (err error) {
 	if err != nil {
 		return err
 	}
-	written := &winres.ResourceSet{}
-	written.SetVersionInfo(want)
 	if found[0].id != winres.ID(1) || found[0].lang != language ||
-		!bytes.Equal(found[0].data, written.Get(winres.RT_VERSION, winres.ID(1), language)) {
+		!bytes.Equal(found[0].data, want.Bytes()) {
 		return errors.New("its version details are not the ones written for this release")
 	}
 	got, err := shownIcon(set)
 	if err != nil {
 		return err
 	}
-	ours := &winres.ResourceSet{}
-	if err := ours.SetIcon(iconName, icon); err != nil {
+	var wantIcon bytes.Buffer
+	if err := icon.SaveICO(&wantIcon); err != nil {
 		return fmt.Errorf("the drawing's icon: %w", err)
 	}
-	wantIcon, err := shownIcon(ours)
-	if err != nil {
-		return err
-	}
-	if !bytes.Equal(got, wantIcon) {
+	if !bytes.Equal(got, wantIcon.Bytes()) {
 		return errors.New("its icon is not the drawing's")
 	}
 	return nil
