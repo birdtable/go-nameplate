@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	nameplate "github.com/birdtable/go-nameplate"
 	"github.com/birdtable/go-nameplate/notify"
@@ -13,7 +14,9 @@ import (
 // nameplate.json, through Parse.
 func Example() {
 	part := nameplate.Part{Name: "demo", Title: "Demo", Identifier: "com.example.demo"}
-	ctx := context.Background()
+	// On macOS a person answers Register, or nobody does.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
 	err := notify.Register(ctx, part)
 	if err == nil {
 		err = notify.Send(ctx, part, "Copy finished", "All 12 files are there.")

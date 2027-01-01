@@ -30,10 +30,16 @@ internal/machsign	TestCheckRefusesASignatureThatDoesNotFit	all	A signature that 
 internal/sign	TestALinkThatTheSignerLeftIsRefused	darwin,linux	A link that the signing program left is refused.
 internal/sums	TestWithChangesOneLineAlone	all	Only the line of the archive changes in the checksum file.
 internal/tool	TestAProgramGetsNoVariableOfThePersons	all	A program that packing runs gets no variable of the person who runs it.
+notify	TestARefusalThatNobodyGaveIsErrNotAsked	darwin	A refusal of macOS while nobody was asked gives ErrNotAsked, and after that ErrOff.
+notify	TestAnAppThatDoesNotHoldTheProgramIsNotTaken	darwin	An app that the running program does not lie in is not taken for its own, whatever the environment says.
+notify	TestAnAppThatMacOSDoesNotListGivesAnError	darwin	An app that macOS does not take on its list of apps gives an error before notifications are reached.
+notify	TestAnErrorOfMacOSIsReadByDomainAndCode	darwin	An error of macOS is read by its domain and code, never by its text.
 notify	TestEveryCallRefusesAnIdentifierThatParseRefuses	all	Register, Send and Forget refuse every identifier that Parse refuses.
 notify	TestForgetLeavesEveryOtherKey	windows	Forget deletes the one key of its part, and refuses one that has others below it.
 notify	TestNoCharacterThatTurnsTheDirectionArrives	linux	No character that turns the direction of writing reaches the service, in name, title or text.
 notify	TestNoTextIsAReference	windows	No title or text is taken for a reference to the program's resources, however ms-resource: is written.
+notify	TestOnlyTheRunningPartIsTaken	darwin	Only the part that is running reaches the notifications of macOS.
+notify	TestOutsideItsAppEveryCallGivesErrNoApp	darwin	Outside its app Register and Send give ErrNoApp, and macOS does not end the program.
 notify	TestRegisterAndSendGiveTheErrorOfAnEndedContext	all	Register and Send give the error of a context that has ended.
 notify	TestRegisterWritesTheNameAndForgetDeletesTheKey	windows	Register writes the name into the user's registry, also a second time, and Forget deletes the key.
 notify	TestRegisterWritesThePictureBesideTheProgram	windows	Register writes the path of the picture beside the program, and none when there is no such file.
@@ -49,5 +55,7 @@ notify	TestSendSendsNothingWhenTheServiceDoesNotSayWhatItShows	linux	Send gives 
 notify	TestSendWithoutAKeyGivesErrNoApp	windows	Without a key that has a name Send gives ErrNoApp.
 notify	TestTheMessageHoldsTwoTextsAndNothingElse	windows	The message for Windows holds the title and the text as written, and no other element.
 notify	TestTheRegistryIsTheUsersAlone	all	Every call to the Windows registry starts from the user's own part of it.
+notify	TestTheWaitForMacOSEndsWithItsContext	darwin	The wait for an answer of macOS ends with its context.
+notify	TestTitleAndTextAreValuesAndNoFormat	darwin	macOS gets title and text as values and no format, and every % of a text is doubled.
 notify	TestWhatWindowsAnswersGivesItsError	windows	A sender that is turned off gives ErrOff, and one that has sent nothing yet is none.
 notify	TestWindowsTakesTheFirstNotificationAndTheLongest	windows	Windows takes a sender's first notification, and the longest title and text.

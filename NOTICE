@@ -4,7 +4,8 @@ Copyright 2027 The go-nameplate Authors
 This product is licensed under the Apache License, Version 2.0 (LICENSE).
 
 The root package uses no module outside the Go standard library. The command nameplate uses those that
-go.mod lists. The package notify uses github.com/godbus/dbus/v5 (BSD-2-Clause) on Linux, and
-github.com/go-ole/go-ole (MIT) and golang.org/x/sys (BSD-3-Clause) on Windows. The code that writes into a
-Windows program (internal/winexe) uses github.com/tc-hib/winres (0BSD), and through it
-github.com/nfnt/resize (ISC) and golang.org/x/image (BSD-3-Clause).
+go.mod lists. The package notify uses github.com/godbus/dbus/v5 (BSD-2-Clause) on Linux,
+github.com/go-ole/go-ole (MIT) and golang.org/x/sys (BSD-3-Clause) on Windows, and
+github.com/ebitengine/purego (Apache-2.0) on macOS. The code that writes into a Windows program
+(internal/winexe) uses github.com/tc-hib/winres (0BSD), and through it github.com/nfnt/resize (ISC) and
+golang.org/x/image (BSD-3-Clause).

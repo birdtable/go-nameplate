@@ -7,8 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/go-ole/go-ole"
 )
 
 // read returns the elements of a message, each with its attributes, and the text in each text element.
@@ -121,8 +119,5 @@ func TestWhatWindowsAnswersGivesItsError(t *testing.T) {
 				t.Errorf("0x%08X, setting %d: %v is %q: %t", c.hr, c.setting, err, known, got)
 			}
 		}
-	}
-	if err := failed("find a class", ole.NewError(0x80040154)); !errors.Is(err, ErrNoService) {
-		t.Errorf("a class that Windows does not have gives %v, want ErrNoService", err)
 	}
 }

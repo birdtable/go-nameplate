@@ -125,6 +125,20 @@ tasks:
         cmd: '"{{.AT}}/first/arm64/{{.ITEM}}" {{.DATA}}'
         platforms: [darwin/arm64]
         timeout: 1m
+      # A part asks macOS for notifications, by its link and by its real file. In CI alone: on a person's own
+      # Mac the question would stand there.
+      - for:
+          - demo-engine
+          - demo-app/Demo.app/Contents/Helpers/Demo Engine.app/Contents/MacOS/Demo Engine
+        cmd: test -z "$CI" || "{{.AT}}/first/arm64/{{.ITEM}}" {{.DATA}} notify demo-engine
+        platforms: [darwin/arm64]
+        timeout: 2m
+      # The program outside its app, with the variable that makes macOS take it for the one inside.
+      - cmd: >-
+          test -z "$CI" || CFProcessPath="$PWD/{{.AT}}/first/arm64/demo-app/Demo.app/Contents/Helpers/Demo Engine.app/Contents/MacOS/Demo Engine"
+          {{.AT}}/arm64/demo-engine {{.DATA}} notify demo-engine
+        platforms: [darwin/arm64]
+        timeout: 2m
 
   ci-windows:
     desc: pack a sample Windows release of three programs twice, compare the bytes, and check them (Linux)
@@ -231,7 +245,7 @@ tasks:
     desc: print the non-test Go lines of the root package and of the module outside tools/, cmd/ and internal/ counted, and fail above the ceiling
     vars:
       # Raised in the pull request that adds the lines.
-      CEILING: 4693
+      CEILING: 5187
     cmds:
       - cmd: |
           root=$(git ls-files ':(glob)*.go' ':(exclude,glob)**/*_test.go' | xargs cat | wc -l)

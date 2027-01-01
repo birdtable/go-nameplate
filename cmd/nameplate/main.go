@@ -1,8 +1,112 @@
 // Command nameplate puts a project's names and its icon into the files of a release, and checks them.
 //
+//	go run github.com/birdtable/go-nameplate/cmd/nameplate <command> <flags>
+//
+// A project calls it at two points of its own build: nameplate linux before the build tool makes its Linux
+// packages, and nameplate pack after it has written the macOS archives and Windows zips. It fetches no
+// program. The project pins [resvg] and [rcodesign] by their sha256 and gives the paths; this repository
+// tries 0.51.0 and 0.29.0.
+//
+// # A description and its drawing
+//
+//	nameplate check --data nameplate.json --resvg <path>
+//
+// The exit code is 1 for a description that Parse refuses, and for a drawing that would come out otherwise on
+// another machine: one that is not square, that has a <text>, or that takes in a picture. Turn text into
+// paths first, and take out a DOCTYPE line, which some drawing programs write. With --resvg it also draws the
+// drawing, at 16 and at 1024 pixels.
+//
+// # A macOS archive
+//
+// Once for each archive, after the build tool has written its archives and their checksum file:
+//
+//	nameplate pack --data nameplate.json --version v1.2.3 --checksums checksums.txt \
+//	    --resvg <path> --rcodesign <path> demo_darwin_arm64.tar.gz
+//
+// The archive must hold each program under its typed name. pack writes a new archive in its place: the
+// programs lie in an app with their shown names and the icon, each app has an ad hoc signature, and a link
+// with the typed name leads to each program. Every other file stays as it was. The archive's line in the
+// checksum file is then written again. It runs on Linux and on macOS, the same input gives the same bytes,
+// and it installs and registers nothing. An archive that is packed already is refused.
+//
+//	nameplate check --data nameplate.json --version v1.2.3 --checksums checksums.txt demo_darwin_arm64.tar.gz
+//
+// reads the names, the identifiers, the version, the icon and the signatures back from the packed archive. It
+// reads the signatures itself, and looks at less than codesign --verify --strict does on a Mac. It holds the
+// app's icon to its form and its sizes, and does not compare it with the drawing.
+//
+// Run one pack at a time for one checksum file. A run that is cut between its two writes leaves an archive
+// that its checksum does not fit: check and pack both refuse it, and the release is built again.
+//
+// An ad hoc signature shows that nothing changed since it was made. It does not say who made it, and anybody
+// can change an app and sign it again this way. Renaming the app is not supported: the parts are then not
+// found. It is not known whether macOS shows its "can run in the background" notice, nor whether Activity
+// Monitor shows the icon.
+//
+// # A Windows zip
+//
+// Once for each zip, before any signing:
+//
+//	nameplate pack --data nameplate.json --version v1.2.3 --checksums checksums.txt \
+//	    --resvg <path> demo_windows_amd64.zip
+//
+// The zip must hold each program as <typed name>.exe. pack writes a new zip in its place: each of these
+// programs then shows its part's name, its version details and the drawing as its icon. Every other file
+// stays as it was, and so do a program's other resources, a manifest for example. The zip's line in the
+// checksum file is then written again. It runs on Linux too, and the same input gives the same bytes. A
+// signed .exe is refused: packing changes the file.
+//
+//	nameplate check --data nameplate.json --version v1.2.3 --checksums checksums.txt --resvg <path> \
+//	    demo_windows_amd64.zip
+//
+// reads the names, the version details and the icon back from the zip.
+//
+// Three optional fields of nameplate.json are for Windows:
+//
+//	"windows": {"company": "Example Company", "copyright": "© Example Company", "picture": true}
+//
+// The first two say who makes the program; one that is empty is left out. The third puts the drawing into the
+// zip as a file too, <typed name>.ico beside each program, for the notifications of the package notify.
+// Without it the zip holds the files it held before. A zip that has a file of that name already is refused, so
+// pack such a zip once. check holds each picture to the drawing. An installer has to put it beside the
+// program.
+//
+// These details sign nothing. A PC with [Smart App Control] can refuse an unsigned program outright, packed
+// or not. It is not known what Windows Task Manager shows.
+//
+// # A deb and an rpm
+//
+// Before the build tool makes its packages:
+//
+//	nameplate linux --data nameplate.json --resvg <path> --out dist/linux
+//
+// dist/linux then holds usr/share/applications and usr/share/icons/hicolor: for each part a desktop entry,
+// hidden from the menu (NoDisplay=true), and its icon as SVG and PNG, named by the part's identifier. The
+// entry starts the part by its typed name, so the package puts the program on the PATH under that name. With
+// [nfpm], add the tree to the contents:
+//
+//	contents:
+//	  - src: ./dist/linux/usr/share/
+//	    dst: /usr/share/
+//	    type: tree
+//
+// To check a built package, unpack it into a folder and hold that folder to the same description, drawing and
+// resvg:
+//
+//	dpkg-deb -x demo.deb unpacked
+//	nameplate linux --data nameplate.json --resvg <path> --unpacked unpacked
+//
+// It does not stand in for desktop-file-validate. This repository's CI builds a deb and an rpm this way with
+// nfpm 2.49.2, unpacks both and runs the two checks.
+//
 // Built on: the package nameplate, which reads nameplate.json, and the packages under internal/.
 // Adds: the commands and their exit codes.
 // Configured by: the calling project, through nameplate.json and each command's flags.
+//
+// [resvg]: https://github.com/linebender/resvg
+// [rcodesign]: https://github.com/indygreg/apple-platform-rs
+// [Smart App Control]: https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview
+// [nfpm]: https://nfpm.goreleaser.com
 package main
 
 import (
