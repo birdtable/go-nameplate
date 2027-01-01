@@ -40,18 +40,19 @@ func TestLinuxRefusesACallAndWritesNothing(t *testing.T) {
 }
 
 // What it costs when this fails: a project copies an entry for nfpm that CI never tried.
-func TestTheReadmeShowsTheNfpmContentsThatCITries(t *testing.T) {
+func TestTheCommandsTextShowsTheNfpmContentsThatCITries(t *testing.T) {
 	t.Parallel()
 	config, err := os.ReadFile("testdata/nfpm.yaml")
 	if err != nil {
 		t.Fatal(err)
 	}
-	readme, err := os.ReadFile("../../README.md")
+	source, err := os.ReadFile("main.go")
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, contents, found := strings.Cut(strings.ReplaceAll(string(config), "\r\n", "\n"), "\ncontents:\n")
-	if !found || !strings.Contains(strings.ReplaceAll(string(readme), "\r\n", "\n"), "\ncontents:\n"+contents+"```\n") {
-		t.Errorf("the README does not show the contents of testdata/nfpm.yaml:\n%s", contents)
+	shown := "\n//\n//\tcontents:\n//\t" + strings.ReplaceAll(strings.TrimSuffix(contents, "\n"), "\n", "\n//\t") + "\n//\n"
+	if !found || !strings.Contains(strings.ReplaceAll(string(source), "\r\n", "\n"), shown) {
+		t.Errorf("the text of the command does not show the contents of testdata/nfpm.yaml:\n%s", contents)
 	}
 }
