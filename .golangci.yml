@@ -287,12 +287,30 @@ linters:
           allow:
             - $gostd
             - github.com/birdtable/go-nameplate$
+            - github.com/birdtable/go-nameplate/internal/archive$
             - github.com/birdtable/go-nameplate/internal/draw$
+            - github.com/birdtable/go-nameplate/internal/icon$
             - github.com/birdtable/go-nameplate/internal/linux$
+            - github.com/birdtable/go-nameplate/internal/macapp$
+            - github.com/birdtable/go-nameplate/internal/sample$
+            - github.com/birdtable/go-nameplate/internal/sign$
+            - github.com/birdtable/go-nameplate/internal/sums$
             - github.com/birdtable/go-files/confine$
+            - github.com/birdtable/go-files/write$
             - github.com/birdtable/go-proc/proc$
         layers-internal:
-          files: ["**/internal/**", "!**/internal/draw/*.go", "!**/internal/linux/*.go", "!**/internal/tool/*.go"]
+          files:
+            - "**/internal/**"
+            - "!**/internal/archive/*.go"
+            - "!**/internal/draw/*.go"
+            - "!**/internal/icon/*.go"
+            - "!**/internal/linux/*.go"
+            - "!**/internal/machsign/*.go"
+            - "!**/internal/macapp/*.go"
+            - "!**/internal/plist/*.go"
+            - "!**/internal/sign/*.go"
+            - "!**/internal/sums/*.go"
+            - "!**/internal/tool/*.go"
           list-mode: strict
           allow:
             - $gostd
@@ -319,6 +337,66 @@ linters:
             - $gostd
             - github.com/birdtable/go-nameplate/internal/tool$
             - github.com/birdtable/go-proc/proc$
+        layers-archive:
+          files: ["**/internal/archive/*.go"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/birdtable/go-nameplate/internal/archive$
+            - github.com/birdtable/go-files/portable$
+        layers-sums:
+          files: ["**/internal/sums/*.go"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/birdtable/go-nameplate/internal/sums$
+        layers-plist:
+          files: ["**/internal/plist/*.go"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/birdtable/go-nameplate/internal/plist$
+        layers-machsign:
+          files: ["**/internal/machsign/*.go"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/birdtable/go-nameplate/internal/machsign$
+            - github.com/birdtable/go-nameplate/internal/sample$
+        layers-icon:
+          files: ["**/internal/icon/*.go"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/birdtable/go-nameplate/internal/icon$
+            - github.com/jackmordaunt/icns/v4$
+        layers-sign:
+          files: ["**/internal/sign/*.go"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/birdtable/go-nameplate/internal/sign$
+            - github.com/birdtable/go-nameplate/internal/tool$
+            - github.com/birdtable/go-files/confine$
+            - github.com/birdtable/go-files/scratch$
+        layers-macapp:
+          files: ["**/internal/macapp/*.go"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/birdtable/go-nameplate/internal/macapp$
+            - github.com/birdtable/go-nameplate/internal/archive$
+            - github.com/birdtable/go-nameplate/internal/icon$
+            - github.com/birdtable/go-nameplate/internal/machsign$
+            - github.com/birdtable/go-nameplate/internal/plist$
+            - github.com/birdtable/go-nameplate/internal/sample$
+        # The sample programs are for tests: no other file takes them.
+        layers-no-sample:
+          files: ["$all", "!$test"]
+          list-mode: lax
+          deny:
+            - pkg: github.com/birdtable/go-nameplate/internal/sample$
+              desc: internal/sample makes programs for tests alone
         # slot layer-rows end
         # arch.shared.8: the ban on each shared primitive's import outside its
         # owner is rendered from the project's shared registry, never written here.

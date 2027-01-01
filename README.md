@@ -9,9 +9,10 @@ A Go library and command that show a program as itself, its names and its icon, 
 than one program.
 
 - One description of a program, `nameplate.json`: shown names, one drawing, an identifier for each part.
+- A finished macOS archive becomes an app with a bundle for each part, its icon and an ad hoc signature.
+- A desktop entry and icons for each part of a deb or an rpm, from the same description.
+- A check that reads the names and the icon back from what you packed.
 - A running program finds the other parts of its release, in a plain folder or in a macOS app.
-- A desktop entry and icons for each part of a deb or an rpm, from that description.
-- A check that reads them back from the unpacked package.
 - A program that imports the library gets no other module with it.
 
 It is not for windows or any other user interface, installing or moving a service, terminal output,
@@ -74,15 +75,18 @@ makes its Linux packages, and `nameplate pack` after it has written the macOS ar
 | Package | What you get | Built on |
 |---|---|---|
 | `github.com/birdtable/go-nameplate` | `Parse` the description, and find the parts of a release with `Part` | the standard library alone |
-| `github.com/birdtable/go-nameplate/cmd/nameplate` | the command a project calls from its build | go-files, go-proc |
+| `github.com/birdtable/go-nameplate/cmd/nameplate` | the command a project calls from its build | go-files, go-proc, icns |
 
 The command requires [go-files](https://github.com/birdtable/go-files), to read your project's files
-without leaving its folder, and [go-proc](https://github.com/birdtable/go-proc), to run the programs
-you give it. A program that imports the root package alone compiles neither of them in.
+without leaving its folder, [go-proc](https://github.com/birdtable/go-proc), to run the programs
+you give it, and [icns](https://github.com/jackmordaunt/icns), to write the macOS icon file. A program
+that imports the root package alone compiles none of them in.
 
 ## Platforms
 
 - **The library** is tested on Linux, macOS and Windows.
+- **`nameplate pack`** packs macOS releases, and runs on Linux and macOS. CI packs on both, and on a
+  Mac holds the apps to `codesign --verify --deep --strict` and starts the arm64 programs.
 - **`nameplate linux`** writes and checks what a deb or an rpm holds. CI builds both on Linux.
 - **Windows programs** are not packed.
 
@@ -110,10 +114,31 @@ can change in a later 0.x release; [CHANGELOG.md](CHANGELOG.md) and the
 
 It is red, with exit code 1, for a description that `Parse` refuses, and for a drawing that would come out
 otherwise on another machine: one that is not square, that has a `<text>`, or that takes in a picture.
-Turn text into paths first. With `--resvg` it also draws the drawing, at 16 and at 1024 pixels.
+Turn text into paths first, and take out a DOCTYPE line, which some drawing programs write. With `--resvg` it also draws the drawing, at 16 and at 1024 pixels.
 
-`nameplate` fetches no program. A project pins [resvg](https://github.com/linebender/resvg) by its sha256
-and gives the path; this repository tries 0.51.0.
+## Packing a macOS release
+
+After the build tool has written its archives and their checksum file, once for each macOS archive:
+
+    nameplate pack --data nameplate.json --version v1.2.3 --checksums checksums.txt \
+        --resvg <path> --rcodesign <path> demo_darwin_arm64.tar.gz
+
+The archive must hold each program under its typed name. `pack` writes a new archive in its place: the
+programs lie in an app with their shown names and the icon, each app has an ad hoc signature, and a link
+with the typed name leads to each program. Every other file stays as it was. The archive's line in the
+checksum file is then written again. It runs on Linux and on macOS, the same input gives the same bytes,
+and it installs and registers nothing. An archive that is packed already is refused.
+
+    nameplate check --data nameplate.json --version v1.2.3 --checksums checksums.txt demo_darwin_arm64.tar.gz
+
+It reads the names, the identifiers, the version, the icon and the signatures back from the packed archive.
+
+Run one `pack` at a time for one checksum file. A run that is cut between its two writes leaves an archive
+that its checksum does not fit: `check` and `pack` both refuse it, and the release is built again.
+
+`nameplate` fetches no program. A project pins [resvg](https://github.com/linebender/resvg) and
+[rcodesign](https://github.com/indygreg/apple-platform-rs) by their sha256 and gives the paths; this
+repository tries 0.51.0 and 0.29.0.
 
 ## A deb and an rpm
 
@@ -148,6 +173,9 @@ nfpm 2.49.2, unpacks both and runs the two checks.
 - macOS does not open a copy that a browser downloaded without one either.
 - GNOME System Monitor shows the file's name.
 - Renaming the app is not supported: the parts are then not found.
+- An ad hoc signature shows that nothing changed since it was made. It does not say who made it.
+- `check` reads the signatures itself, and looks at less than `codesign --verify --strict` does on a Mac. It
+  holds the icon to its form and its sizes, and does not compare it with the drawing.
 
 Not known: whether a notification is seen on the screen, whether macOS shows its "can run in the
 background" notice, and whether Activity Monitor shows the icon.

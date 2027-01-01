@@ -9,3 +9,21 @@ tools:
         archive: e2a3e1fd663fe4d1bb9569b8080dd86115194a47cdf3462c98bdcb2f1c453bb8
         member: resvg
         sha256: fa6d8b1fb091c23cb1528fb42a2f747a0d406887dca199d1d31e216aed0550ce
+      darwin/arm64:
+        url: https://github.com/linebender/resvg/releases/download/v0.51.0/resvg-macos-aarch64.zip
+        archive: 6720c6c1cea5ea65297571a49f765183c3074977a9e84554cdc036296c5c7b57
+        member: resvg
+        sha256: 83b83a7cceeb6266d4915d9af3062c228bdd4a0234715ac7cd06bd702c9cf9d6
+  - id: rcodesign
+    from: release
+    platforms:
+      linux/amd64:
+        url: https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
+        archive: dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002
+        member: apple-codesign-0.29.0-x86_64-unknown-linux-musl/rcodesign
+        sha256: dab9a7465f96aba3c81e793775510f745b91a46b6418e89f7317b5d8fc7bcea2
+      darwin/arm64:
+        url: https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign/0.29.0/apple-codesign-0.29.0-aarch64-apple-darwin.tar.gz
+        archive: d1a532150adaf90048260d76359261aa716abafc45c53c5dc18845029184334a
+        member: apple-codesign-0.29.0-aarch64-apple-darwin/rcodesign
+        sha256: 6c4623db45f1d89af439a2ce42fd65798ef56aaaa3e4ced48879be05f750aacb
