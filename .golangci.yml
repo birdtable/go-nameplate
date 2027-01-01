@@ -266,26 +266,64 @@ linters:
         # arch.ports.1, arch.ports.2, arch.ports.8): the layer and port rows are
         # rendered from the project's layer table, never written here.
         # slot layer-rows begin
-        # arch.layers.2, arch.ports.2: this repo's layer rows, written by hand. The module has one
-        # package today, the root, which takes the standard library alone: a program that imports it
-        # gets no other module. A pull request that adds a package gives it its own two rows here and
-        # narrows these two to the root's files.
+        # arch.layers.2, arch.ports.2: this repo's layer rows, written by hand. The root package takes
+        # the standard library alone: a program that imports it gets no other module. A package under
+        # internal/ takes what its own row says, and one with no row the standard library alone: a pull
+        # request that adds a package gives it a row, and takes it out of layers-internal.
         layers-root:
-          files: ["$all", "!$test"]
+          files: ["$all", "!$test", "!**/cmd/**", "!**/internal/**"]
           list-mode: strict
           allow:
             - $gostd
         layers-root-tests:
-          files: ["$test"]
+          files: ["$test", "!**/cmd/**", "!**/internal/**"]
           list-mode: strict
           allow:
             - $gostd
             - github.com/birdtable/go-nameplate$
+        layers-cmd:
+          files: ["**/cmd/**"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/birdtable/go-nameplate$
+            - github.com/birdtable/go-nameplate/internal/draw$
+            - github.com/birdtable/go-nameplate/internal/linux$
+            - github.com/birdtable/go-files/confine$
+            - github.com/birdtable/go-proc/proc$
+        layers-internal:
+          files: ["**/internal/**", "!**/internal/draw/*.go", "!**/internal/linux/*.go", "!**/internal/tool/*.go"]
+          list-mode: strict
+          allow:
+            - $gostd
+        layers-draw:
+          files: ["**/internal/draw/*.go"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/birdtable/go-nameplate/internal/draw$
+            - github.com/birdtable/go-nameplate/internal/tool$
+            - github.com/birdtable/go-proc/proc$
+        layers-linux:
+          files: ["**/internal/linux/*.go"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/birdtable/go-nameplate$
+            - github.com/birdtable/go-nameplate/internal/linux$
+        # The one package that starts a program.
+        layers-tool:
+          files: ["**/internal/tool/*.go"]
+          list-mode: strict
+          allow:
+            - $gostd
+            - github.com/birdtable/go-nameplate/internal/tool$
+            - github.com/birdtable/go-proc/proc$
         # slot layer-rows end
         # arch.shared.8: the ban on each shared primitive's import outside its
         # owner is rendered from the project's shared registry, never written here.
         # slot shared-imports begin
-        # cli.process.1: this repo is a library that starts no program, so no file imports os/exec,
+        # cli.process.1: internal/tool starts programs, through go-proc, so no file imports os/exec,
         # tests included. The preset bans the
         # calls and spares tests.
         owner-exec:

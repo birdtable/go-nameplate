@@ -1,7 +1,7 @@
 # Security
 
-go-nameplate is at its start and exports nothing yet. Once it does, a way to make it read, write or
-start something outside what the caller named is a security problem, and we want to hear about it.
+go-nameplate reads a description of a program and finds the files of a release. A way to make it read,
+write or name something outside what the caller named is a security problem, and we want to hear about it.
 
 ## Reporting a vulnerability
 

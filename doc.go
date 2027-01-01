@@ -1,7 +1,15 @@
 // Package nameplate is for showing a program as itself on every system: its
 // names, its icon and the notices it sends.
 //
-// The package exports nothing yet.
+// A project describes its program once, in a file nameplate.json; [Parse] reads
+// it. A [Part] finds the other parts of a release while a program runs.
+//
+// What the first version cannot do: its icon does not show in Login Items on
+// macOS without an Apple certificate, though its name does; macOS does not open
+// a copy that a browser downloaded without one either; and GNOME System Monitor
+// shows the file's name. It is not known whether a notification is seen on the
+// screen, whether macOS shows its "can run in the background" notice, or
+// whether Activity Monitor shows the icon. Renaming the app is not supported.
 //
 // It takes the Go standard library alone, so that a program which imports it
 // gets no other module with it.
