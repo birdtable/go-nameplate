@@ -1,12 +1,23 @@
 // Package notify shows a notification under the name and the icon of a [nameplate.Part].
 //
 // [Register] makes the part known to the system, [Send] hands it a title and a text, and [Forget] takes
-// back what Register did. This version sends on Linux alone, to the desktop's own service on the session
-// bus (org.freedesktop.Notifications). On every other system Send gives [ErrNoService], and the other two
-// calls do nothing.
+// back what Register did. This version sends on Linux, to the desktop's own service on the session bus
+// (org.freedesktop.Notifications), and on Windows. On every other system Send gives [ErrNoService], and the
+// other two calls do nothing.
 //
 // No error from Send means that the system took the notification, never that a person saw it: a desktop may
 // hold it back or file it without a word.
+//
+// On GNOME a notification can go again at once when GNOME knows the sending program as an app: because it
+// has a window open, for example, or because an app's desktop file is called like the part's title. Send
+// gives no error then. This is read from GNOME's code, not tried.
+//
+// On Windows a sender has a key in the registry, under Software\Classes\AppUserModelId of the user who runs
+// the program, named by the part's identifier. Register writes it, Forget deletes it, and without it Send
+// gives [ErrNoApp] and sends nothing. A title or a text that starts with "ms-resource:" is a reference for
+// Windows, so Send puts an invisible character, U+200B, before each "ms-resource:" there. What Windows
+// answers once a person has turned the program's notifications off is not tried, nor what it makes of a text
+// in braces, {name} for example.
 //
 // Title and text may come from somebody else, so Send takes out the characters that turn the direction of
 // writing, puts U+FFFD for other control characters and for bytes that are no UTF-8, makes the title one
@@ -18,8 +29,9 @@
 // when that is not running yet, as it does for every program that sends. Where DBUS_SESSION_BUS_ADDRESS is not
 // set and /run/user/<uid> has a bus, the bus library sets that variable in this program's own environment.
 //
-// Built on: github.com/godbus/dbus/v5, on Linux. Adds: one call for a notification with a part's name and
-// icon, and the cleaning of its title and text. Configured by: the calling program, through its arguments.
+// Built on: github.com/godbus/dbus/v5, on Linux; github.com/go-ole/go-ole and golang.org/x/sys, on Windows.
+// Adds: one call for a notification with a part's name and icon, and the cleaning of its title and text.
+// Configured by: the calling program, through its arguments.
 package notify
 
 import (
@@ -31,8 +43,8 @@ import (
 	nameplate "github.com/birdtable/go-nameplate"
 )
 
-// The errors a program can act on. Each call gives them wrapped: ask with [errors.Is]. Of the four, this
-// version gives ErrNoService alone; the others are for the systems it does not send on yet.
+// The errors a program can act on. Each call gives them wrapped: ask with [errors.Is]. This version
+// gives ErrNotAsked on no system: it is for macOS, which it does not send on yet.
 var (
 	// ErrNotAsked says that nobody has answered yet whether this program may notify: try again later.
 	ErrNotAsked = errors.New("notify: nobody has answered yet whether this program may notify")
@@ -62,23 +74,28 @@ type message struct {
 	text       string
 }
 
-// Register makes p known to the system as a sender of notifications. On Linux there is nothing to make
-// known, so it does nothing there, and nothing yet on any other system. Call it all the same, once, before the
-// first [Send].
+// Register makes p known to the system as a sender of notifications. On Windows it writes p's name into the
+// registry, for the user who runs the program; calling it again writes it anew. On Linux there is nothing to
+// make known, so it does nothing there, and nothing yet on macOS. Call it all the same, before the first
+// [Send].
 //
 // It refuses a part whose identifier is not of the form com.example.program.
 func Register(ctx context.Context, p nameplate.Part) error {
 	if err := check(p); err != nil {
 		return err
 	}
-	return ended(ctx)
+	if err := ended(ctx); err != nil {
+		return err
+	}
+	return register(p.Identifier, clean(p.Title, longestTitle, ' '))
 }
 
 // Send hands the system a notification of p with this title and text. The package's own text says what it
 // changes in them.
 //
-// It waits for the system's answer for as long as ctx allows, so give it one that ends. It refuses a part
-// whose identifier is not of the form com.example.program, and sends nothing then.
+// It waits for the system's answer for as long as ctx allows, so give it one that ends. Windows may still
+// show a notification whose ctx ended while Send waited. Send refuses a part whose identifier is not of the
+// form com.example.program, and sends nothing then.
 func Send(ctx context.Context, p nameplate.Part, title, text string) error {
 	if err := check(p); err != nil {
 		return err
@@ -94,12 +111,15 @@ func Send(ctx context.Context, p nameplate.Part, title, text string) error {
 	})
 }
 
-// Forget takes back what [Register] did for p, and nothing else. On Linux that is nothing, as it is yet on
-// any other system.
+// Forget takes back what [Register] did for p, and nothing else. On Windows it deletes that one key of the
+// registry, and a key that is not there is no error. On Linux there is nothing to take back, nor yet on macOS.
 //
 // It refuses a part whose identifier is not of the form com.example.program.
 func Forget(p nameplate.Part) error {
-	return check(p)
+	if err := check(p); err != nil {
+		return err
+	}
+	return forget(p.Identifier)
 }
 
 // check refuses a part whose identifier cannot name it to a system. Every call starts with it.

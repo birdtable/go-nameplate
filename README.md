@@ -72,15 +72,16 @@ makes its Linux packages, and `nameplate pack` after it has written the macOS ar
 | Package | What you get | Built on |
 |---|---|---|
 | `github.com/birdtable/go-nameplate` | `Parse` the description, and find the parts of a release with `Part` | the standard library alone |
-| `github.com/birdtable/go-nameplate/notify` | `Send` a notification under a part's name and icon | godbus, on Linux |
+| `github.com/birdtable/go-nameplate/notify` | `Send` a notification under a part's name and icon | godbus, on Linux; go-ole and x/sys, on Windows |
 | `github.com/birdtable/go-nameplate/cmd/nameplate` | the command a project calls from its build | go-files, go-proc, icns, winres |
 
 The command requires [go-files](https://github.com/birdtable/go-files), to read your project's files
 without leaving its folder, [go-proc](https://github.com/birdtable/go-proc), to run the programs
 you give it, [icns](https://github.com/jackmordaunt/icns), to write the macOS icon file, and
 [winres](https://github.com/tc-hib/winres), to write a Windows program's resources. `notify` requires
-[godbus](https://github.com/godbus/dbus), to speak to a Linux desktop. A program that imports the root
-package alone compiles none of them in.
+[godbus](https://github.com/godbus/dbus), to speak to a Linux desktop, and
+[go-ole](https://github.com/go-ole/go-ole) and [x/sys](https://pkg.go.dev/golang.org/x/sys), to speak to
+Windows. A program that imports the root package alone compiles none of them in.
 
 ## Platforms
 
@@ -91,8 +92,9 @@ package alone compiles none of them in.
 - **`nameplate linux`** writes and checks what a deb or an rpm holds. CI builds both on Linux.
 - **Windows zips** are packed and checked in CI on Linux. On hosted amd64 and arm64 Windows, CI starts a
   packed program and reads its details with Windows' own `VersionInfo`.
-- **`notify`** sends on Linux alone in this version; on macOS and Windows `Send` gives `ErrNoService`. CI
-  sends to a stand-in service and reads back every field. No desktop's own display is tested.
+- **`notify`** sends on Linux and Windows in this version; on macOS `Send` gives `ErrNoService`. For Linux, CI
+  sends to a stand-in service and reads back every field. On Windows, CI checks the message and the registry
+  key, and that Windows takes a notification. That one appears on a screen is tested on neither.
 
 ## Compared with
 
@@ -202,6 +204,9 @@ nfpm 2.49.2, unpacks both and runs the two checks.
 
 ```go
 part := plate.Parts[0]
+if err := notify.Register(ctx, part); err != nil { // before the first Send
+	return err
+}
 err := notify.Send(ctx, part, "Copy finished", "All 12 files are there.")
 if errors.Is(err, notify.ErrNoService) {
 	// Nothing here shows notifications: a server, or a system that this version does not send on.
@@ -213,8 +218,12 @@ program and no shell; the bus itself may start that service when it is not runni
 part's title. The icon is the one that `nameplate linux` writes, so it shows once the package is installed.
 Give `Send` a context that ends: it waits for the service's answer.
 
-`Register`, called once before the first `Send`, and `Forget`, which takes back what `Register` did, have
-nothing to do on Linux. They are there for the systems that need them.
+On Windows `Register` writes the part's title into the registry, for the user who runs the program, in a key
+named by the part's identifier under `HKCU\Software\Classes\AppUserModelId`. `Forget` deletes that key and
+no other: call it when your program is removed, because nothing else does. Without the key `Send` gives
+`ErrNoApp` and sends nothing. The notification carries the name, and no icon yet.
+
+On Linux `Register` and `Forget` have nothing to do. Call them all the same, and your program is right on both.
 
 No error means that the system took the notification, never that a person saw it.
 
@@ -231,8 +240,14 @@ characters and a text after 850. A text is shown as it is written, never as mark
 
 - `notify` has no buttons, replies, sounds or pictures, and does not take a notification back. Sending from
   a sandboxed Linux app, a Flatpak for example, is not tested.
-- GNOME does not list the program in its notification settings because of `notify`: it treats the
-  notifications as those of a program it does not know. This is read from GNOME's code, not tried.
+- On GNOME a notification can go again at once when GNOME knows the sending program as an app: because it has a
+  window open, for example, or because an app's desktop file is called like the part's title. The one that
+  `nameplate linux` writes is called by the identifier. `Send` gives no error then. GNOME treats the
+  notifications of every other program as those of one it does not know, and does not list it in its
+  notification settings because of `notify`. This is read from GNOME's code, not tried.
+- On Windows it is not tried what `Send` gives once a person has turned the program's notifications off. It
+  gives `ErrOff` when Windows says that they are. Nor is it tried what Windows makes of a text in braces,
+  `{name}` for example, or how `notify` does on Windows 10 or for a user who is no administrator.
 - Its icon does not show in Login Items on macOS without an Apple certificate. Its name does.
 - macOS does not open a copy that a browser downloaded without one either.
 - GNOME System Monitor shows the file's name.

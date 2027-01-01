@@ -20,7 +20,7 @@ func demo() nameplate.Part {
 func TestEveryCallRefusesAnIdentifierThatParseRefuses(t *testing.T) {
 	t.Parallel()
 	stopped, stop := context.WithCancel(t.Context())
-	stop() // so that Send with a good identifier sends to nobody
+	stop() // so that a good identifier writes nothing and sends to nobody
 	for _, c := range []struct {
 		identifier string
 		good       bool
@@ -55,7 +55,7 @@ func TestEveryCallRefusesAnIdentifierThatParseRefuses(t *testing.T) {
 			t.Errorf("%q: Parse = %v, want it taken: %t", c.identifier, err, c.good)
 		}
 		for call, err := range map[string]error{
-			"Register": notify.Register(t.Context(), p),
+			"Register": notify.Register(stopped, p),
 			"Send":     notify.Send(stopped, p, "title", "text"),
 			"Forget":   notify.Forget(p),
 		} {

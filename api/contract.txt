@@ -31,8 +31,11 @@ internal/sign	TestALinkThatTheSignerLeftIsRefused	darwin,linux	A link that the s
 internal/sums	TestWithChangesOneLineAlone	all	Only the line of the archive changes in the checksum file.
 internal/tool	TestAProgramGetsNoVariableOfThePersons	all	A program that packing runs gets no variable of the person who runs it.
 notify	TestEveryCallRefusesAnIdentifierThatParseRefuses	all	Register, Send and Forget refuse every identifier that Parse refuses.
+notify	TestForgetLeavesEveryOtherKey	windows	Forget deletes the one key of its part, and refuses one that has others below it.
 notify	TestNoCharacterThatTurnsTheDirectionArrives	linux	No character that turns the direction of writing reaches the service, in name, title or text.
+notify	TestNoTextIsAReference	windows	No title or text is taken for a reference to the program's resources, however ms-resource: is written.
 notify	TestRegisterAndSendGiveTheErrorOfAnEndedContext	all	Register and Send give the error of a context that has ended.
+notify	TestRegisterWritesTheNameAndForgetDeletesTheKey	windows	Register writes the name into the user's registry, also a second time, and Forget deletes the key.
 notify	TestSendCleansTitleAndText	linux	A title is one line, control characters and bytes that are no UTF-8 are replaced, and the joiners stay.
 notify	TestSendCutsATextBeforeItEscapesIt	linux	A title is cut after 150 characters and a text after 850, and no escape or character is cut in two.
 notify	TestSendEndsWithItsContext	linux	Send ends with its context, also when the bus or the service gives no answer.
@@ -40,6 +43,10 @@ notify	TestSendEscapesTheTextForAServiceThatReadsMarkup	linux	A text is shown as
 notify	TestSendGivesTheErrorOfARefusedNotification	linux	A notification that the service refuses gives the error of the service.
 notify	TestSendHandsOverEveryField	linux	Send hands over the name, the icon, the title and the text, and no hint.
 notify	TestSendReachesNoBusWithARefusedIdentifier	linux	Send with a refused identifier makes no call to the bus.
-notify	TestSendSaysThatThisSystemHasNoServiceYet	darwin,windows	On macOS and Windows Send gives ErrNoService.
+notify	TestSendSaysThatThisSystemHasNoServiceYet	darwin	On macOS Send gives ErrNoService.
 notify	TestSendSaysWhenNothingShowsNotifications	linux	Without a session bus, or without a service on it, Send gives ErrNoService.
 notify	TestSendSendsNothingWhenTheServiceDoesNotSayWhatItShows	linux	Send gives the error and sends nothing when the service does not say what it can show.
+notify	TestSendWithoutAKeyGivesErrNoApp	windows	Without a key that has a name Send gives ErrNoApp.
+notify	TestTheMessageHoldsTwoTextsAndNothingElse	windows	The message for Windows holds the title and the text as written, and no other element.
+notify	TestWhatWindowsAnswersGivesItsError	windows	A sender that is turned off gives ErrOff, and one that has sent nothing yet is none.
+notify	TestWindowsTakesTheFirstNotificationAndTheLongest	windows	Windows takes a sender's first notification, and the longest title and text.
