@@ -1,5 +1,9 @@
 // Package linux writes what a Linux package holds of a nameplate, a desktop
 // entry and the icons of each part, and checks what an unpacked package holds.
+//
+// Built on: the desktop entry and icon theme specifications of freedesktop.org.
+// Adds: a hidden entry and an icon for each part, and a check of both. Configured
+// by: the caller, through the nameplate and the pictures it gives.
 package linux
 
 import (

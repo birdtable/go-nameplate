@@ -124,6 +124,19 @@ tasks:
         cmd: GOOS={{.ITEM}} '{{.LICENSES}}' check ./... --allowed_licenses=BSD-2-Clause,BSD-3-Clause,MIT,Apache-2.0,ISC
         timeout: 10m
 
+  size:
+    desc: print the non-test Go lines of the root package and of the module outside tools/, and fail above the ceiling
+    vars:
+      # Raised in the pull request that adds the lines.
+      CEILING: 1175
+    cmds:
+      - cmd: |
+          root=$(git ls-files ':(glob)*.go' ':(exclude,glob)**/*_test.go' | xargs cat | wc -l)
+          total=$(git ls-files '*.go' ':(exclude,glob)**/*_test.go' ':(exclude)tools' | xargs cat | wc -l)
+          echo "root package: $((root)) lines; module: $((total)) of {{.CEILING}}"
+          test $((total)) -le {{.CEILING}}
+        timeout: 1m
+
   changelog:
     desc: changie reads its config and the changes folder; an empty unreleased folder passes
     cmds:
@@ -149,4 +162,4 @@ tasks:
 
   release-members:
     internal: true
-    deps: [fmt, vet, lint, secrets-staged, build, test, secrets, vuln, licenses, changelog]
+    deps: [fmt, vet, lint, secrets-staged, build, test, secrets, vuln, licenses, size, changelog]

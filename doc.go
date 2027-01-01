@@ -13,4 +13,8 @@
 //
 // It takes the Go standard library alone, so that a program which imports it
 // gets no other module with it.
+//
+// Built on: the Go standard library. Adds: one description of a program's names,
+// drawing and identifiers, and finding the parts of a release in a plain folder
+// and in a macOS app. Configured by: the calling project, through nameplate.json.
 package nameplate
