@@ -1,3 +1,0 @@
-kind: Added
-body: "The package notify sends on macOS too, without cgo. Register asks the person whether the program may notify; Send then hands over the notification, for the running part alone and from its own app, as nameplate pack makes it. What follows a Yes is not tested."
-time: 2027-01-01T04:30:00Z
