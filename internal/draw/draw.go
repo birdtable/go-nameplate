@@ -38,6 +38,10 @@ type Drawing struct{ svg []byte }
 // Parse takes an SVG whose pictures follow from its own bytes alone. It must be square. It must hold
 // no text, whose letters come from the fonts of the machine, and no picture from another file: a
 // project turns text into paths before it hands the drawing over.
+//
+// resvg reads the bytes again with a reader of its own. What the two readers could take for two
+// different documents is refused: a DOCTYPE, which they skip in different ways, and a name that begins
+// or ends with a colon, which is no name here and a plain one there.
 func Parse(svg []byte) (Drawing, error) {
 	from := xml.NewDecoder(bytes.NewReader(svg))
 	depth, roots := 0, 0
@@ -58,9 +62,11 @@ func Parse(svg []byte) (Drawing, error) {
 				}
 			}
 			depth++
-			if err := checkElement(token.Name.Local); err != nil {
+			if err := checkElement(token); err != nil {
 				return Drawing{}, err
 			}
+		case xml.Directive:
+			return Drawing{}, errors.New("the drawing has a DOCTYPE, which a drawing does without: take the line out")
 		case xml.EndElement:
 			depth--
 		default:
@@ -72,7 +78,16 @@ func Parse(svg []byte) (Drawing, error) {
 	return Drawing{svg: bytes.Clone(svg)}, nil
 }
 
-func checkElement(name string) error {
+func checkElement(element xml.StartElement) error {
+	for _, attr := range element.Attr {
+		if strings.Contains(attr.Name.Local, ":") {
+			return fmt.Errorf("the drawing has an attribute with a name that is none: %q", attr.Name.Local)
+		}
+	}
+	name := element.Name.Local
+	if strings.Contains(name, ":") {
+		return fmt.Errorf("the drawing has an element with a name that is none: %q", name)
+	}
 	switch name {
 	case "text":
 		return errors.New("the drawing has a <text>, which looks different with other fonts: turn it into a path")
