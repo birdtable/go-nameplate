@@ -4,12 +4,16 @@
 // A project describes its program once, in a file nameplate.json; [Parse] reads
 // it. A [Part] finds the other parts of a release while a program runs.
 //
-// What the first version cannot do: it packs no Windows program and sends no
-// notification; its icon does not show in Login Items on macOS without an Apple
-// certificate, though its name does; macOS does not open a copy that a browser
-// downloaded without one either; and GNOME System Monitor shows the file's name.
-// It is not known whether macOS shows its "can run in the background" notice, or
-// whether Activity Monitor shows the icon. Renaming the app is not supported.
+// What it cannot do: it sends no notification; its icon does not show in Login
+// Items on macOS without an Apple certificate, though its name does; macOS does
+// not open a copy that a browser downloaded without one either; and GNOME System
+// Monitor shows the file's name. It is not known whether macOS shows its "can run
+// in the background" notice, or whether Activity Monitor shows the icon. Renaming
+// the app is not supported.
+//
+// On Windows, the command nameplate puts each program's name, version details and
+// icon into a release's zip, before any signing. A PC with Smart App Control can
+// refuse an unsigned program outright.
 //
 // It takes the Go standard library alone, so that a program which imports it
 // gets no other module with it.

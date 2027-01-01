@@ -123,6 +123,43 @@ tasks:
         platforms: [darwin/arm64]
         timeout: 1m
 
+  ci-windows:
+    desc: pack a sample Windows release of three programs twice, compare the bytes, and check them (Linux)
+    vars:
+      # A folder that is there already stops the task: it starts from nothing.
+      AT: .tools/ci-windows
+      DATA: cmd/nameplate/testdata/nameplate.json
+    cmds:
+      - cmd: '{{.TOOL}}/hatch.mod hatch tools fetch --platform {{OS}}/{{ARCH}} resvg'
+        timeout: 10m
+      - cmd: mkdir {{.AT}} {{.AT}}/first {{.AT}}/second && go build -trimpath -o {{.AT}}/nameplate ./cmd/nameplate
+        timeout: 5m
+      # What a build tool leaves: a zip for each processor, and a checksum file.
+      - for: [amd64, arm64]
+        cmd: |
+          set -e
+          mkdir {{.AT}}/{{.ITEM}}
+          for program in demo demo-engine demo-store; do
+            CGO_ENABLED=0 GOOS=windows GOARCH={{.ITEM}} go build -trimpath -ldflags "-s -w" -o {{.AT}}/{{.ITEM}}/$program.exe ./cmd/nameplate/testdata/program
+          done
+          cp README.md {{.AT}}/{{.ITEM}}/
+          cd {{.AT}}/{{.ITEM}}
+          zip -X -q ../first/demo_{{.ITEM}}.zip README.md demo.exe demo-engine.exe demo-store.exe
+        timeout: 5m
+      - cmd: cd {{.AT}}/first && shasum -a 256 demo_amd64.zip demo_arm64.zip > checksums.txt && cp demo_amd64.zip demo_arm64.zip checksums.txt ../second/
+      - for: { matrix: { WHERE: [first, second], CPU: [amd64, arm64] } }
+        cmd: >-
+          {{.AT}}/nameplate pack --data {{.DATA}} --version v1.2.3 --checksums {{.AT}}/{{.ITEM.WHERE}}/checksums.txt
+          --resvg .tools/bin/resvg {{.AT}}/{{.ITEM.WHERE}}/demo_{{.ITEM.CPU}}.zip
+        timeout: 5m
+      - for: [demo_amd64.zip, demo_arm64.zip, checksums.txt]
+        cmd: cmp {{.AT}}/first/{{.ITEM}} {{.AT}}/second/{{.ITEM}}
+      - cmd: cd {{.AT}}/first && shasum -a 256 -c checksums.txt && cat checksums.txt
+      - cmd: >-
+          {{.AT}}/nameplate check --data {{.DATA}} --version v1.2.3 --checksums {{.AT}}/first/checksums.txt
+          --resvg .tools/bin/resvg {{.AT}}/first/demo_amd64.zip {{.AT}}/first/demo_arm64.zip
+        timeout: 5m
+
   ci-linux:
     desc: a deb and an rpm of the sample project, built with the pinned nfpm, unpacked and checked (Linux)
     vars:
@@ -181,14 +218,14 @@ tasks:
         sh: go tool -modfile=tools/go-licenses.mod -n go-licenses
     cmds:
       - for: [linux, darwin, windows]
-        cmd: GOOS={{.ITEM}} '{{.LICENSES}}' check ./... --allowed_licenses=BSD-2-Clause,BSD-3-Clause,MIT,Apache-2.0,ISC
+        cmd: GOOS={{.ITEM}} '{{.LICENSES}}' check ./... --allowed_licenses=BSD-0-Clause,BSD-2-Clause,BSD-3-Clause,MIT,Apache-2.0,ISC
         timeout: 10m
 
   size:
     desc: print the non-test Go lines of the root package and of the module outside tools/, cmd/ and internal/ counted, and fail above the ceiling
     vars:
       # Raised in the pull request that adds the lines.
-      CEILING: 2981
+      CEILING: 3896
     cmds:
       - cmd: |
           root=$(git ls-files ':(glob)*.go' ':(exclude,glob)**/*_test.go' | xargs cat | wc -l)
