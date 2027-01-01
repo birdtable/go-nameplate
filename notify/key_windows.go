@@ -1,6 +1,7 @@
 package notify
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
@@ -24,7 +25,7 @@ const (
 
 // register writes the key of p, with the name that a person sees and the picture's path. Without a picture
 // it takes out the path that an earlier release wrote.
-func register(p nameplate.Part, name string) error {
+func register(_ context.Context, p nameplate.Part, name string) error {
 	key, _, err := registry.CreateKey(registry.CURRENT_USER, senders+p.Identifier, registry.SET_VALUE)
 	if err != nil {
 		return fmt.Errorf("notify: write the registry key of %s: %w", p.Identifier, err)

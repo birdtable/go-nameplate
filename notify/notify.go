@@ -91,7 +91,7 @@ func Register(ctx context.Context, p nameplate.Part) error {
 	if err := ended(ctx); err != nil {
 		return err
 	}
-	return register(p, clean(p.Title, longestTitle, ' '))
+	return register(ctx, p, clean(p.Title, longestTitle, ' '))
 }
 
 // Send hands the system a notification of p with this title and text. The package's own text says what it

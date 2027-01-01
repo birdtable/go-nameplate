@@ -289,6 +289,8 @@ linters:
             - $gostd
             - github.com/birdtable/go-nameplate$
             - github.com/birdtable/go-nameplate/notify$
+            - github.com/ebitengine/purego$
+            - github.com/ebitengine/purego/objc$
             - github.com/go-ole/go-ole$
             - github.com/godbus/dbus/v5$
         layers-cmd:

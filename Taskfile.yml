@@ -122,6 +122,14 @@ tasks:
         cmd: '"{{.AT}}/first/arm64/{{.ITEM}}" {{.DATA}}'
         platforms: [darwin/arm64]
         timeout: 1m
+      # A part asks macOS for notifications, by its link and by its real file. In CI alone: on a person's own
+      # Mac the question would stand there.
+      - for:
+          - demo-engine
+          - demo-app/Demo.app/Contents/Helpers/Demo Engine.app/Contents/MacOS/Demo Engine
+        cmd: test -z "$CI" || "{{.AT}}/first/arm64/{{.ITEM}}" {{.DATA}} notify demo-engine
+        platforms: [darwin/arm64]
+        timeout: 5m
 
   ci-windows:
     desc: pack a sample Windows release of three programs twice, compare the bytes, and check them (Linux)

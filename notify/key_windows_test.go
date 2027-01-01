@@ -35,7 +35,7 @@ func known(t *testing.T, identifier string) nameplate.Part {
 func below(t *testing.T, identifier string) string {
 	t.Helper()
 	p := sender(t, identifier+`\below`)
-	if err := register(p, p.Title); err != nil {
+	if err := register(t.Context(), p, p.Title); err != nil {
 		t.Fatal(err)
 	}
 	return p.Identifier
@@ -148,7 +148,7 @@ func TestSendWithoutAKeyGivesErrNoApp(t *testing.T) {
 		t.Errorf("Send with a key that has no name = %v, want ErrNoApp", err)
 	}
 	empty := sender(t, "com.example.empty")
-	if err := register(empty, ""); err != nil {
+	if err := register(t.Context(), empty, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := Send(t.Context(), empty, "title", "text"); !errors.Is(err, ErrNoApp) {
