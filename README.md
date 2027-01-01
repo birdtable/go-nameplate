@@ -170,6 +170,17 @@ Two optional fields of the data file add who makes the program; one that is empt
 "windows": {"company": "Example Company", "copyright": "© Example Company"}
 ```
 
+One more puts the drawing into the zip as a file too, `<typed name>.ico` beside each program, for the
+notifications of the package `notify`:
+
+```json
+"windows": {"picture": true}
+```
+
+Without it the zip holds the files it held before. A zip that has a file of that name already is refused, so
+pack such a zip once. `check` holds each picture to the drawing. An installer has to put it beside the
+program.
+
 These details sign nothing. A PC with Smart App Control can refuse an unsigned program outright; see
 [Microsoft's page on Smart App Control](https://learn.microsoft.com/en-us/windows/apps/develop/smart-app-control/overview).
 
@@ -216,12 +227,18 @@ if errors.Is(err, notify.ErrNoService) {
 On Linux `Send` hands the notification to the desktop's own service, over the session bus. It starts no
 program and no shell; the bus itself may start that service when it is not running yet. The name is the
 part's title. The icon is the one that `nameplate linux` writes, so it shows once the package is installed.
-Give `Send` a context that ends: it waits for the service's answer.
+Give `Send` a context that ends: it waits for the service's answer. The context does not end the dialling
+of the bus, which comes before that.
 
 On Windows `Register` writes the part's title into the registry, for the user who runs the program, in a key
 named by the part's identifier under `HKCU\Software\Classes\AppUserModelId`. `Forget` deletes that key and
 no other: call it when your program is removed, because nothing else does. Without the key `Send` gives
-`ErrNoApp` and sends nothing. The notification carries the name, and no icon yet.
+`ErrNoApp` and sends nothing.
+
+For an icon on Windows, ask for the picture in `nameplate.json`, as [above](#packing-a-windows-release).
+`Register` finds it beside the program by itself and writes its path into the same key. Where the file is not
+there, the notification carries the name alone, and `Register` gives no error. Call `Register` each time the
+program starts: an update can move the file.
 
 On Linux `Register` and `Forget` have nothing to do. Call them all the same, and your program is right on both.
 

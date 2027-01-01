@@ -52,7 +52,7 @@ var reference = regexp.MustCompile(`(?i)ms-resource:`)
 // send hands m to Windows. The calls take no context, so they run beside it: when ctx ends first, Windows may
 // still show the notification.
 func send(ctx context.Context, m message) error {
-	if _, err := registered(m.identifier); err != nil {
+	if _, err := registered(m.identifier, shownName); err != nil {
 		return err
 	}
 	answer := make(chan error, 1)

@@ -14,7 +14,7 @@ const whole = `{
     {"name": "demo-engine", "title": "Demo Engine", "identifier": "com.example.demo.engine"}
   ],
   "drawing": "mark/demo.svg",
-  "windows": {"company": "Example Company", "copyright": "(c) Example Company"},
+  "windows": {"company": "Example Company", "copyright": "(c) Example Company", "picture": true},
   "linux": {"comment": "Shows a demo", "categories": ["Utility"]}
 }`
 
@@ -28,7 +28,7 @@ func TestParseReadsEveryField(t *testing.T) {
 		},
 		Drawing: "mark/demo.svg",
 		Linux:   nameplate.Linux{Comment: "Shows a demo", Categories: []string{"Utility"}},
-		Windows: nameplate.Windows{Company: "Example Company", Copyright: "(c) Example Company"},
+		Windows: nameplate.Windows{Company: "Example Company", Copyright: "(c) Example Company", Picture: true},
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("Parse = %+v, %v, want %+v", got, err, want)

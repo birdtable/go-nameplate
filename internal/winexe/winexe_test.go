@@ -9,9 +9,11 @@ import (
 	"image/png"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -313,6 +315,92 @@ func TestPackZipAndCheckZipRefuseWhatTheyCannotTrust(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), c.says) {
 				t.Errorf("%s = %v, want an error that says %q", name, err, c.says)
 			}
+		}
+	}
+}
+
+// withPictures is demoRelease, which asks for a picture beside each program.
+func withPictures() Release {
+	release := demoRelease()
+	release.Plate.Windows.Picture = true
+	return release
+}
+
+// What it costs when this fails: a notification has no icon, a project that asked for nothing gets files it
+// does not know, or the same input gives other bytes.
+func TestPackZipPutsAPictureBesideEachProgramThatAsksForIt(t *testing.T) {
+	t.Parallel()
+	exe := build(t, "amd64", "")
+	archive := zipOf(t, file{name: "demo.exe", data: exe}, file{name: "bin/demo-engine.exe", data: exe}, file{name: "README.md", data: []byte("read me")})
+	out := packed(t, archive, withPictures())
+	if err := check(out, withPictures()); err != nil {
+		t.Errorf("CheckZip: %v", err)
+	}
+	if !bytes.Equal(out, packed(t, archive, withPictures())) {
+		t.Error("the same input gave other bytes")
+	}
+	with, without := unzip(t, out), unzip(t, packed(t, archive, demoRelease()))
+	icon, err := drawIcon(demoRelease().Pictures)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := icoOf(icon)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"demo.ico", "bin/demo-engine.ico"} {
+		if !bytes.Equal(with[name], want) {
+			t.Errorf("%s is not the drawing, %d bytes", name, len(with[name]))
+		}
+		delete(with, name)
+	}
+	if !maps.EqualFunc(with, without, bytes.Equal) || len(without) != 3 {
+		t.Errorf("beside the pictures there is %q, and without them %q", slices.Sorted(maps.Keys(with)), slices.Sorted(maps.Keys(without)))
+	}
+}
+
+// What it costs when this fails: a release's own file is gone, or lies twice under one name.
+func TestPackZipRefusesAPictureInAFilesPlace(t *testing.T) {
+	t.Parallel()
+	exe := build(t, "amd64", "")
+	programs := []file{{name: "demo.exe", data: exe}, {name: "bin/demo-engine.exe", data: exe}}
+	for _, c := range []struct {
+		name, says string
+	}{
+		{"demo.ico", "is in it twice"},
+		{"DEMO.ICO", "one name on some systems"},
+		{"bin/demo-engine.ico", "is in it twice"},
+		{"demo.ico/", "is in it twice"},
+		{"demo.ico/a", "which is no folder"},
+	} {
+		archive := zipOf(t, append(programs, file{name: c.name})...)
+		err := PackZip(io.Discard, bytes.NewReader(archive), int64(len(archive)), withPictures())
+		if err == nil || !strings.Contains(err.Error(), "with a picture beside each program") || !strings.Contains(err.Error(), c.says) {
+			t.Errorf("%s: PackZip = %v, want an error that says %q", c.name, err, c.says)
+		}
+		packed(t, archive, demoRelease()) // without a picture there is nothing in its way
+	}
+}
+
+// What it costs when this fails: a release goes out without a program's picture, or with another one.
+func TestCheckZipHoldsEachPictureToTheDrawing(t *testing.T) {
+	t.Parallel()
+	exe := build(t, "amd64", "")
+	release := withPictures()
+	good := unzip(t, packed(t, zipOf(t, file{name: "demo.exe", data: exe}, file{name: "demo-engine.exe", data: exe}), release))
+	picture := good["demo-engine.ico"]
+	for says, change := range map[string]func(){
+		"no demo-engine.ico":                        func() { delete(good, "demo-engine.ico") },
+		"its picture demo-engine.ico: it is larger": func() { good["demo-engine.ico"] = append(bytes.Clone(picture), 0) },
+		"demo-engine.ico is not the drawing":        func() { good["demo-engine.ico"] = picture[1:] },
+	} {
+		change()
+		var files []file
+		for _, name := range slices.Sorted(maps.Keys(good)) {
+			files = append(files, file{name: name, data: good[name]})
+		}
+		if err := check(zipOf(t, files...), release); err == nil || !strings.Contains(err.Error(), says) {
+			t.Errorf("CheckZip = %v, want an error that says %q", err, says)
 		}
 	}
 }

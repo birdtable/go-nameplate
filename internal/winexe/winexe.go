@@ -246,9 +246,14 @@ func shownIcon(set *winres.ResourceSet) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("its icon: %w", err)
 	}
+	return icoOf(icon)
+}
+
+// icoOf is the icon as an .ico file.
+func icoOf(icon *winres.Icon) ([]byte, error) {
 	var file bytes.Buffer
 	if err := icon.SaveICO(&file); err != nil {
-		return nil, fmt.Errorf("its icon: %w", err)
+		return nil, fmt.Errorf("the icon as a file: %w", err)
 	}
 	return file.Bytes(), nil
 }
@@ -296,11 +301,11 @@ func verify(exe []byte, own details, icon *winres.Icon) (err error) {
 	if err != nil {
 		return err
 	}
-	var wantIcon bytes.Buffer
-	if err := icon.SaveICO(&wantIcon); err != nil {
-		return fmt.Errorf("the drawing's icon: %w", err)
+	wantIcon, err := icoOf(icon)
+	if err != nil {
+		return err
 	}
-	if !bytes.Equal(got, wantIcon.Bytes()) {
+	if !bytes.Equal(got, wantIcon) {
 		return errors.New("its icon is not the drawing's")
 	}
 	return nil

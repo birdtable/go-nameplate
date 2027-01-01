@@ -2,6 +2,8 @@ package notify
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -33,7 +35,7 @@ func known(t *testing.T, identifier string) nameplate.Part {
 func below(t *testing.T, identifier string) string {
 	t.Helper()
 	p := sender(t, identifier+`\below`)
-	if err := register(p.Identifier, p.Title); err != nil {
+	if err := register(p, p.Title); err != nil {
 		t.Fatal(err)
 	}
 	return p.Identifier
@@ -50,7 +52,7 @@ func TestRegisterWritesTheNameAndForgetDeletesTheKey(t *testing.T) {
 	if err := Register(t.Context(), p); err != nil {
 		t.Errorf("the second Register = %v", err)
 	}
-	if name, err := registered(p.Identifier); err != nil || name != "Demo Two" {
+	if name, err := registered(p.Identifier, shownName); err != nil || name != "Demo Two" {
 		t.Errorf("the key holds %q, %v, want the cleaned name of the second Register", name, err)
 	}
 	for range 2 { // the second finds nothing, which is no error
@@ -58,8 +60,58 @@ func TestRegisterWritesTheNameAndForgetDeletesTheKey(t *testing.T) {
 			t.Errorf("Forget = %v", err)
 		}
 	}
-	if name, err := registered(p.Identifier); !errors.Is(err, ErrNoApp) {
+	if name, err := registered(p.Identifier, shownName); !errors.Is(err, ErrNoApp) {
 		t.Errorf("after Forget the key holds %q, %v", name, err)
+	}
+}
+
+// What it costs when this fails: a notification has no icon, or the one of a file that is gone or lies
+// elsewhere, or a program without a picture cannot register at all.
+func TestRegisterWritesThePictureBesideTheProgram(t *testing.T) {
+	t.Parallel()
+	if shownIcon != "IconUri" {
+		t.Errorf("the picture goes to %s, where Windows does not look", shownIcon)
+	}
+	self, err := os.Executable()
+	if err == nil {
+		self, err = filepath.EvalSymlinks(self) // as Beside gives it, without short names
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := sender(t, "com.example.picture")
+	p.Name = strings.TrimSuffix(filepath.Base(self), ".exe")
+	elsewhere := p
+	elsewhere.Name = "x/../" + p.Name
+	file := filepath.Join(filepath.Dir(self), p.Name+".ico")
+	t.Cleanup(func() {
+		if err := os.RemoveAll(file); err != nil {
+			t.Error(err)
+		}
+	})
+	for _, c := range []struct {
+		name    string
+		part    nameplate.Part
+		prepare func() error
+		want    string
+	}{
+		{"no picture", p, func() error { return nil }, ""},
+		{"a folder in its place", p, func() error { return os.Mkdir(file, 0o700) }, ""},
+		{"a picture", p, func() error { return errors.Join(os.Remove(file), os.WriteFile(file, []byte("x"), 0o600)) }, file},
+		{"a name that is a path", elsewhere, func() error { return nil }, ""},
+		{"a picture again", p, func() error { return nil }, file},
+		{"the picture is gone", p, func() error { return os.Remove(file) }, ""},
+	} {
+		if err := c.prepare(); err != nil {
+			t.Fatal(err)
+		}
+		if err := Register(t.Context(), c.part); err != nil {
+			t.Errorf("%s: Register = %v", c.name, err)
+		}
+		got, err := registered(p.Identifier, shownIcon)
+		if got != c.want || (c.want == "") != errors.Is(err, ErrNoApp) {
+			t.Errorf("%s: the key names %q, %v, want %q", c.name, got, err, c.want)
+		}
 	}
 }
 
@@ -70,7 +122,7 @@ func TestForgetLeavesEveryOtherKey(t *testing.T) {
 	if err := Forget(p); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := registered(neighbour.Identifier); err != nil {
+	if _, err := registered(neighbour.Identifier, shownName); err != nil {
 		t.Errorf("the neighbour's key: %v", err)
 	}
 
@@ -79,7 +131,7 @@ func TestForgetLeavesEveryOtherKey(t *testing.T) {
 	if err := Forget(parent); err == nil {
 		t.Error("Forget took a key with another one below it, want an error")
 	}
-	if _, err := registered(child); err != nil {
+	if _, err := registered(child, shownName); err != nil {
 		t.Errorf("the key below: %v", err)
 	}
 }
@@ -94,6 +146,13 @@ func TestSendWithoutAKeyGivesErrNoApp(t *testing.T) {
 	below(t, nameless.Identifier)
 	if err := Send(t.Context(), nameless, "title", "text"); !errors.Is(err, ErrNoApp) {
 		t.Errorf("Send with a key that has no name = %v, want ErrNoApp", err)
+	}
+	empty := sender(t, "com.example.empty")
+	if err := register(empty, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := Send(t.Context(), empty, "title", "text"); !errors.Is(err, ErrNoApp) {
+		t.Errorf("Send with a key whose name is empty = %v, want ErrNoApp", err)
 	}
 }
 
