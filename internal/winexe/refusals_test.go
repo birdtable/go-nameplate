@@ -247,3 +247,45 @@ func TestReadStopsAtItsLimit(t *testing.T) {
 		t.Errorf("read = %v, want the limit", err)
 	}
 }
+
+// What it costs when this fails: the check passes a program that Windows shows without our details or icon.
+func TestCheckZipRefusesDetailsAndAnIconThatAreNotThere(t *testing.T) {
+	t.Parallel()
+	release := onePart()
+	own, err := detailsOf(release.Plate, release.Plate.Parts[0], release.Version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	german := version.Info{FileVersion: own.numbers, ProductVersion: own.numbers}
+	if err := german.Set(0x407, version.FileDescription, "Other"); err != nil {
+		t.Fatal(err)
+	}
+	for says, change := range map[string]func(*winres.ResourceSet){
+		"2 sets of version details": func(set *winres.ResourceSet) {
+			put(t, set, winres.RT_VERSION, winres.ID(2), language, german.Bytes())
+		},
+		"not in English": func(set *winres.ResourceSet) {
+			put(t, set, winres.RT_VERSION, winres.ID(1), language, german.Bytes())
+		},
+		"it has no icon": func(set *winres.ResourceSet) {
+			put(t, set, winres.RT_GROUP_ICON, iconName, 0, nil)
+		},
+		"its icon is damaged": func(set *winres.ResourceSet) {
+			put(t, set, winres.RT_GROUP_ICON, iconName, 0, []byte{0, 0, 1, 0})
+		},
+	} {
+		if err := check(changed(t, change), release); err == nil || !strings.Contains(err.Error(), says) {
+			t.Errorf("CheckZip = %v, want an error that says %q", err, says)
+		}
+	}
+}
+
+// What it costs when this fails: a folder named like the program is taken for it.
+func TestPackZipRefusesAFolderInAProgramsPlace(t *testing.T) {
+	t.Parallel()
+	archive := zipOf(t, file{name: "demo.exe/", mode: fs.ModeDir | 0o755})
+	err := PackZip(io.Discard, bytes.NewReader(archive), int64(len(archive)), onePart())
+	if err == nil || !strings.Contains(err.Error(), `"demo.exe/" is not a regular file`) {
+		t.Errorf("PackZip = %v, want a refusal of the folder", err)
+	}
+}
